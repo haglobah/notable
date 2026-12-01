@@ -4,7 +4,7 @@
  */
 import { createHash, randomBytes } from "node:crypto"
 import { createReadStream, createWriteStream } from "node:fs"
-import { mkdir, rename, rm, stat, readdir } from "node:fs/promises"
+import { mkdir, rename, rm, stat, readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { IncomingMessage } from "node:http"
 
@@ -88,6 +88,22 @@ export class BlobStore {
       out.destroy()
       await rm(tmp, { force: true })
     }
+  }
+
+  /** Stores bytes the server made itself; [beforeCommit] as for write. Returns the hash. */
+  async writeBytes(bytes: Uint8Array, beforeCommit: (hash: string) => void): Promise<string> {
+    const hash = createHash("sha256").update(bytes).digest("hex")
+    beforeCommit(hash)
+    if ((await this.size(hash)) !== null) return hash
+    const tmp = join(this.tmpDir, randomBytes(12).toString("hex"))
+    try {
+      await writeFile(tmp, bytes, { flag: "wx" })
+      await mkdir(join(this.dir, hash.slice(0, 2)), { recursive: true })
+      await rename(tmp, this.path(hash))
+    } finally {
+      await rm(tmp, { force: true })
+    }
+    return hash
   }
 
   async *all(): AsyncGenerator<string> {

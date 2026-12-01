@@ -16,6 +16,8 @@ import { FailureLimiter } from "./rateLimit.ts"
 import { openHt } from "./ht.ts"
 import { authorizeUrl, exchangeCode, pkceChallenge, randomToken, userinfo, verifyIdToken, type OidcClient } from "./oidc.ts"
 import { SignInFlows, type ConnectPurpose, type Purpose } from "./flows.ts"
+import { HttpError, json, readBody, readJson } from "./http.ts"
+import { openLinksBridge, type LinksBridge } from "./linksBridge.ts"
 
 export const COOKIE = "notable_session"
 /** Binds a sign-in through the accounts provider to the browser that started it (flows.ts). */
@@ -23,7 +25,6 @@ const OIDC_COOKIE = "notable_oidc"
 /** Binds a connect waiting for consent to the browser its consent page was shown in (flows.ts). */
 const CONNECT_COOKIE = "notable_connect"
 const SERVER_PEER_ID = "notable-server" as PeerId
-const MAX_JSON_BYTES = 16 * 1024
 const MAX_SYNC_MESSAGE = 256 * 1024 * 1024
 const SESSION_SWEEP_MS = 30_000
 const GC_INTERVAL_MS = 6 * 3600_000
@@ -32,21 +33,13 @@ export type RunningServer = {
   port: number
   accounts: Accounts
   repo: Repo
+  /** Readings' bridge to the Links worker; null when it is off (no NOTABLE_LINKS_BRIDGE_SECRET). */
+  links: LinksBridge | null
   close: () => Promise<void>
   collectGarbage: () => Promise<void>
 }
 
 type Auth = { user: SessionUser; via: "bearer" | "cookie" }
-
-class HttpError extends Error {
-  status: number
-  headers: Record<string, string>
-  constructor(status: number, message: string, headers: Record<string, string> = {}) {
-    super(message)
-    this.status = status
-    this.headers = headers
-  }
-}
 
 /**
  * Why a sign-in through the provider failed. The PWA gets only the code (`/?login_error=<code>`)
@@ -271,38 +264,10 @@ export async function startServer(config: Config, log: (msg: string) => void = (
       ?? (emailVerified === true ? { error: "no_account", detail: email } : { error: "email_unverified", detail: `${email}: no email_verified from the provider` })
   }
 
-  const readBody = async (req: IncomingMessage): Promise<string> => {
-    let size = 0
-    const chunks: Buffer[] = []
-    for await (const chunk of req) {
-      size += (chunk as Buffer).length
-      if (size > MAX_JSON_BYTES) throw new HttpError(413, "request too large")
-      chunks.push(chunk as Buffer)
-    }
-    return Buffer.concat(chunks).toString("utf8")
-  }
-
-  const readJson = async (req: IncomingMessage): Promise<Record<string, unknown>> => {
-    const body = await readBody(req)
-    try {
-      const v = JSON.parse(body)
-      if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Error()
-      return v
-    } catch {
-      throw new HttpError(400, "invalid JSON body")
-    }
-  }
-
   const credentials = (body: Record<string, unknown>) => {
     const { username, password } = body
     if (typeof username !== "string" || typeof password !== "string") throw new HttpError(400, "username and password are required")
     return { username, password }
-  }
-
-  const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
-    const data = JSON.stringify(body)
-    res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(data), "cache-control": "no-store", ...headers })
-    res.end(data)
   }
 
   /** Creates the account's library doc on first use. Serialized per user, so it happens once. */
@@ -341,6 +306,8 @@ export async function startServer(config: Config, log: (msg: string) => void = (
     const token = accounts.createSession(user.id, req.headers["user-agent"] ?? null)
     json(res, status, { token, username: user.username }, { "set-cookie": sessionCookie(token) })
   }
+
+  const links = openLinksBridge({ config, accounts, repo, blobs, ensureLibrary, log })
 
   // --- routes ----------------------------------------------------------------------------------
 
@@ -544,7 +511,7 @@ export async function startServer(config: Config, log: (msg: string) => void = (
     res.setHeader("referrer-policy", "no-referrer")
     try {
       const path = new URL(req.url ?? "/", "http://x").pathname
-      const route = routes[`${req.method} ${path}`]
+      const route = routes[`${req.method} ${path}`] ?? links?.routes[`${req.method} ${path}`]
       if (route) return await route(req, res)
       const blob = /^\/api\/blobs\/([^/]+)$/.exec(path)
       if (blob && HASH.test(blob[1])) return await blobRoute(req, res, blob[1])
@@ -606,8 +573,10 @@ export async function startServer(config: Config, log: (msg: string) => void = (
     port,
     accounts,
     repo,
+    links,
     collectGarbage,
     close: async () => {
+      await links?.close()
       clearInterval(sweep)
       clearInterval(gcTimer)
       adapter.disconnect()

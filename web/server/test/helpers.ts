@@ -96,21 +96,25 @@ export async function startHarness(overrides: Partial<Config> = {}): Promise<Har
     htLinks: new Map(),
     accounts: null,
     connectClients: new Map(),
+    linksBridge: null,
+    linksFetch: { maxBytes: 8 * 1024 * 1024, allowPrivate: true },
     // Cheap hashing keeps tests fast; production uses the defaults in config.ts.
     argon2: { memory: 1024, passes: 1, parallelism: 1 },
     ...overrides,
   })
   const base = `http://127.0.0.1:${server.port}`
-  return {
+  const h: Harness = {
     server,
     base,
     wsUrl: `ws://127.0.0.1:${server.port}/sync`,
     stateDir,
+    // The server a test may have restarted on the same state (h.server = …).
     close: async () => {
-      await server.close()
+      await h.server.close()
       rmSync(stateDir, { recursive: true, force: true })
     },
   }
+  return h
 }
 
 export async function login(h: Harness, username: string, password: string) {

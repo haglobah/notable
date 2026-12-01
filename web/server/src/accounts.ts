@@ -63,6 +63,28 @@ const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX users_ht_email ON users(ht_email);
   CREATE UNIQUE INDEX users_ht_user_id ON users(ht_user_id);
   `,
+  // Readings (linksBridge.ts): the library entry each Links work was sent to, with the reading it
+  // last had (so a change is pushed once, and what came from Links isn't pushed back), and the
+  // readings waiting to reach the Links worker, one per work: a newer one replaces it.
+  `
+  CREATE TABLE links_entries (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    work_id TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    reading TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, work_id)
+  );
+  CREATE TABLE links_push (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    work_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, work_id)
+  );
+  CREATE INDEX links_push_next ON links_push(next_at);
+  `,
 ]
 
 const USERNAME = /^[a-z0-9][a-z0-9_.-]{0,63}$/
@@ -232,6 +254,20 @@ export class Accounts {
       if (row) this.db.prepare("UPDATE users SET ht_user_id = ? WHERE id = ?").run(htUserId, row.id)
     }
     return row ? { id: row.id, username: row.username, libraryDocId: row.library_doc_id } : null
+  }
+
+  /** The account whose humane tools user id (the accounts provider's `sub`) is [htUserId]; never matched by email. */
+  userByHtUserId(htUserId: string): (User & { htUserId: string }) | null {
+    const row = this.db.prepare("SELECT id, username, library_doc_id FROM users WHERE ht_user_id = ?").get(htUserId) as
+      { id: number; username: string; library_doc_id: string | null } | undefined
+    return row ? { id: row.id, username: row.username, libraryDocId: row.library_doc_id, htUserId } : null
+  }
+
+  /** Accounts linked to a humane tools user, with a library: the ones the Links bridge can reach. */
+  htLinkedUsers(): (User & { htUserId: string })[] {
+    return (this.db.prepare("SELECT id, username, library_doc_id, ht_user_id FROM users WHERE ht_user_id IS NOT NULL AND library_doc_id IS NOT NULL").all() as
+      { id: number; username: string; library_doc_id: string; ht_user_id: string }[])
+      .map(r => ({ id: r.id, username: r.username, libraryDocId: r.library_doc_id, htUserId: r.ht_user_id }))
   }
 
   setLibraryDoc(userId: number, docId: string) {

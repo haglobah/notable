@@ -29,6 +29,13 @@ export type Config = {
    * the exact redirect URLs each may receive a code at: "flow" -> ["https://flow.humane.tools/…"].
    */
   connectClients: Map<string, string[]>
+  /**
+   * Readings: the bridge to Links' worker (linksBridge.ts). `secret` authenticates both
+   * directions; without `workerUrl` nothing is pushed to Links. Null turns the bridge off.
+   */
+  linksBridge: { secret: string; workerUrl: string | null } | null
+  /** What the bridge may fetch for a document: the byte cap, and private addresses (local previews and tests only). */
+  linksFetch: { maxBytes: number; allowPrivate: boolean }
   argon2: Argon2Params
 }
 
@@ -116,6 +123,20 @@ function accountsAndClients(env: NodeJS.ProcessEnv, publicOrigin: string | null)
   return { accounts, connectClients }
 }
 
+/** NOTABLE_LINKS_BRIDGE_SECRET (32 characters or more) and NOTABLE_LINKS_WORKER_URL; the secret alone turns the bridge on. */
+export function linksBridgeFromEnv(env: NodeJS.ProcessEnv): Config["linksBridge"] {
+  const secret = (env.NOTABLE_LINKS_BRIDGE_SECRET ?? "").trim()
+  const workerUrl = (env.NOTABLE_LINKS_WORKER_URL ?? "").trim()
+  if (!secret) {
+    if (workerUrl) throw new Error("NOTABLE_LINKS_WORKER_URL needs NOTABLE_LINKS_BRIDGE_SECRET")
+    return null
+  }
+  if (secret.length < 32) throw new Error("NOTABLE_LINKS_BRIDGE_SECRET must be 32 characters or more")
+  if (!workerUrl) return { secret, workerUrl: null }
+  const parsed = secureUrl(workerUrl, "NOTABLE_LINKS_WORKER_URL")
+  return { secret, workerUrl: parsed.toString().replace(/\/$/, "") }
+}
+
 export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   const stateDir = env.NOTABLE_STATE_DIR
   if (!stateDir) throw new Error("NOTABLE_STATE_DIR is required")
@@ -138,6 +159,8 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     htUrl: env.NOTABLE_HT_URL ? new URL(env.NOTABLE_HT_URL).origin : null,
     htLinks: parseHtLinks(env.NOTABLE_HT_LINKS),
     ...accountsAndClients(env, publicOrigin),
+    linksBridge: linksBridgeFromEnv(env),
+    linksFetch: { maxBytes: int(env, "NOTABLE_LINKS_FETCH_MAX_MIB", 64) * 1024 * 1024, allowPrivate: bool(env.NOTABLE_LINKS_FETCH_PRIVATE) },
     argon2: argon2FromEnv(env),
   }
 }

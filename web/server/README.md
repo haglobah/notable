@@ -5,7 +5,8 @@ The always-on peer for Notable sync. It does three things:
 - stores uploaded files (PDF, EPUB, images) by SHA-256,
 - holds the accounts.
 
-It never renders or converts anything. Clients generate PDFs themselves (ADR-001).
+It never renders anything for clients; they generate PDFs themselves (ADR-001). The one
+exception is the Links bridge (below), which turns a web page sent from Links into an EPUB.
 
 Runtime: Node 24. The `.ts` files run directly, with no build step. Passwords use the built-in
 `crypto.argon2`, and the database is the built-in `node:sqlite`.
@@ -31,6 +32,10 @@ printf 'a password\n' | NOTABLE_STATE_DIR=/var/lib/notable node src/cli.ts user 
 | `NOTABLE_HT_LINKS` | unset | `name=email,…`: which humane tools account may sign in as which account |
 | `NOTABLE_ACCOUNTS_URL`, `NOTABLE_OIDC_CLIENT_SECRET` | unset | The humane.tools accounts provider (OIDC) and this server's secret as its `notable` client: "Sign in with humane tools". Both or neither; needs `NOTABLE_PUBLIC_ORIGIN`. See [humane tools sign-in](#humane-tools-sign-in). |
 | `NOTABLE_CONNECT_CLIENTS` | unset | `name=url,…`: apps that may connect to an account through the provider (`GET /api/connect`), with the exact redirect URLs each may get a code at. Needs `NOTABLE_ACCOUNTS_URL`. |
+| `NOTABLE_LINKS_BRIDGE_SECRET` | unset | The secret shared with the Links worker (32+ characters); turns on the [Links bridge](#links-bridge-readings). Unset: off. |
+| `NOTABLE_LINKS_WORKER_URL` | unset | The Links worker, e.g. `https://worker.links.humane.tools`: where rating and finished changes of entries sent from Links go. Needs the secret. |
+| `NOTABLE_LINKS_FETCH_MAX_MIB` | `64` | Largest page or file the bridge fetches (and never more than `NOTABLE_MAX_BLOB_MIB`) |
+| `NOTABLE_LINKS_FETCH_PRIVATE` | `0` | `1`: the bridge may fetch from private and loopback addresses and any port. Local previews and tests only. |
 | `NOTABLE_SESSION_IDLE_DAYS` | `180` | A session unused this long expires |
 | `NOTABLE_ARGON2_MEMORY_KIB`, `NOTABLE_ARGON2_PASSES` | `19456`, `2` | argon2id cost (OWASP baseline). Existing hashes keep their own parameters. |
 
@@ -121,6 +126,39 @@ and has no scripts; its form carries a one-time token and counts only from this 
 browser the page was shown in. Each app is listed in `NOTABLE_CONNECT_CLIENTS` with its exact
 redirect URLs; nothing is ever sent to another URL. Flows in progress and codes live in memory
 (`src/flows.ts`): a restart only means signing in again.
+
+## Links bridge (Readings)
+
+With `NOTABLE_LINKS_BRIDGE_SECRET`, Links (haglobah/media-inbox) can send a link to Notable
+("Read on the Boox"), and ratings sync both ways, newest wins (`src/linksBridge.ts`). Both
+directions carry `Authorization: Bearer <secret>` and `x-account-sub: <humane.tools user id>`;
+the account is the one whose `ht_user_id` matches (recorded at its first sign-in through humane
+tools), never found by email. Errors: `401 invalid_token`, `400 missing_sub`, `404 unknown_account`.
+
+| Request | Result |
+|---|---|
+| `GET /api/links-bridge/account` | `{username}` |
+| `POST /api/links-bridge/documents {workId, url, title, rating?, ratedAt?}` | Fetches `url`. A PDF (or EPUB) is stored as it is; an HTML page's article (Readability) becomes a one-chapter EPUB with its images, laid out like every EPUB here (446 × 595 pt, 12 pt). The file is the account's; the entry (with `sourceUrl`, `linksWorkId`, the rating) goes into the root folder "Links", made when missing. `201 {entryId, created: true}`; `200 {…, created: false}` when the work's entry exists (in the trash too). `422 {error: "unfetchable"}` (the fetch failed or was refused) or `"unsupported"` (no PDF, EPUB or readable article). `429` after 30 fetches per account and hour. |
+| `POST /api/links-bridge/readings {workId, rating, ratedAt, finishedAt?}` | The rating counts only when `ratedAt` (ms) is newer than the entry's; `finishedAt`, when present, is taken as sent. `200 {applied}`, `404 no_entry`. |
+
+Fetching URLs someone else chose (`src/safeFetch.ts`): only http(s) on ports 80 and 443, every
+address of the name must be public (no loopback, private, link-local, CGNAT, multicast or mapped
+ranges) and the socket connects to the address that was checked; at most five redirects, each
+checked; 30 s for the page, 90 s for the whole document, 5 MiB per image and 20 MiB for all; two
+fetches at a time. The EPUB keeps only allowlisted elements and attributes: no scripts, styles,
+frames, forms or handlers.
+
+Outgoing: when an entry sent from Links changes its rating or `finishedAt` here (the Boox, the
+PWA), `{workId, rating, ratedAt, finishedAt}` goes to `NOTABLE_LINKS_WORKER_URL`
+`/api/notable-bridge/readings` (`ratedAt` 0 for an entry never rated). A failed push waits in
+`links_push` and is retried with backoff (30 s doubling to 6 h, given up after 60 tries); a 4xx
+other than 408/429 drops it. `links_entries` keeps each entry's last reading, so a change is pushed
+once and what came from Links is never pushed back. Writers that rate set `ratedAt`
+(`setRating`); for those that don't yet (the Boox app), the server stamps it when it sees a rating
+change without one. Only the library entries a change's patches touch are looked at.
+
+The package grew from 56 to about 100 MiB with MuPDF (page counts), Readability, linkedom and
+fflate; MuPDF is loaded only on the first document.
 
 ## Isolation design
 
