@@ -331,7 +331,9 @@ export function openLinksBridge(d: BridgeDeps): LinksBridge | null {
     if (!accounts.claimDoc(nb.documentId, user.id)) throw new Error("could not claim a fresh notebook doc")
     await repo.flush([nb.documentId])
     const source: Source = made.kind === "pdf" ? { kind: "pdf", blob: hash } : { kind: "epub", blob: hash, layout: EPUB_LAYOUT }
-    const rated = o.rating !== undefined ? { rating: o.rating, ratedAt: new Date(o.ratedAt ?? now.getTime()) } : {}
+    // Links sends `rating: null, ratedAt: 0` for a work never rated: then the entry has neither.
+    const neverRated = o.rating === undefined || (o.rating === null && !o.ratedAt)
+    const rated = neverRated ? {} : { rating: o.rating!, ratedAt: new Date(o.ratedAt || now.getTime()) }
     const entry = {
       id: entryId, docUrl: nb.url, title: o.title || made.title || hostOf(o.url), kind: "notebook" as const, source,
       createdAt: now, updatedAt: now, pageCount: made.pages, sourceUrl: o.url, linksWorkId: o.workId,

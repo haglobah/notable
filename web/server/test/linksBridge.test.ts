@@ -147,7 +147,7 @@ describe("the Links bridge", () => {
   })
 
   test("an article becomes an EPUB in the Boox layout, with its images and without scripts", async () => {
-    const res = await api(h, "/api/links-bridge/documents", { workId: "w-essay", url: `${siteBase}/essay`, title: "Essay (from Links)" })
+    const res = await api(h, "/api/links-bridge/documents", { workId: "w-essay", url: `${siteBase}/essay`, title: "Essay (from Links)", rating: null, ratedAt: 0 })
     assert.equal(res.status, 201)
     const { entryId } = await res.json() as { entryId: string }
     const lib = await library()
