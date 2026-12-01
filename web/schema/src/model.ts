@@ -68,6 +68,16 @@ export type NotebookEntry = {
   queuedAt?: Date | null
   /** In the trash since then; null when restored; absent when never trashed. */
   trashedAt?: Date | null
+  /**
+   * When `rating` last changed (Readings: newest wins between Links and Notable); absent when never
+   * stamped. Writers that set `rating` set it; the server stamps it for writers that don't yet
+   * (the Boox app), when it sees `rating` change without it.
+   */
+  ratedAt?: Date
+  /** The URL the document was fetched from (sent from Links); absent for files added by hand. */
+  sourceUrl?: string
+  /** The Links work it was sent from; at most one entry per work in a library. */
+  linksWorkId?: string
 }
 
 /** A book's metadata, written whole once at import. Every key is present. */

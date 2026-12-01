@@ -22,7 +22,7 @@ export function libraryFromJson(j: J): Library {
   }
 }
 
-const bookFieldsFromJson = (n: J): Pick<NotebookEntry, "meta" | "readAt" | "finishedAt" | "pageCount" | "readPage" | "rating" | "queuedAt" | "trashedAt"> => ({
+const bookFieldsFromJson = (n: J): Pick<NotebookEntry, "meta" | "readAt" | "finishedAt" | "pageCount" | "readPage" | "rating" | "queuedAt" | "trashedAt" | "ratedAt" | "sourceUrl" | "linksWorkId"> => ({
   ...(n.queuedAt === undefined ? {} : { queuedAt: dn(n.queuedAt) }),
   ...(n.trashedAt === undefined ? {} : { trashedAt: dn(n.trashedAt) }),
   ...(n.pageCount === undefined ? {} : { pageCount: n.pageCount }),
@@ -31,6 +31,9 @@ const bookFieldsFromJson = (n: J): Pick<NotebookEntry, "meta" | "readAt" | "fini
   ...(n.meta === undefined ? {} : { meta: n.meta as BookMeta }),
   ...(n.readAt === undefined ? {} : { readAt: d(n.readAt) }),
   ...(n.finishedAt === undefined ? {} : { finishedAt: n.finishedAt === null ? null : d(n.finishedAt) }),
+  ...(n.ratedAt === undefined ? {} : { ratedAt: d(n.ratedAt) }),
+  ...(n.sourceUrl === undefined ? {} : { sourceUrl: n.sourceUrl }),
+  ...(n.linksWorkId === undefined ? {} : { linksWorkId: n.linksWorkId }),
 })
 
 const bookFieldsToJson = (n: NotebookEntry): J => ({
@@ -42,6 +45,9 @@ const bookFieldsToJson = (n: NotebookEntry): J => ({
   ...(n.meta === undefined ? {} : { meta: n.meta }),
   ...(n.readAt === undefined ? {} : { readAt: n.readAt.toISOString() }),
   ...(n.finishedAt === undefined ? {} : { finishedAt: n.finishedAt === null ? null : n.finishedAt.toISOString() }),
+  ...(n.ratedAt === undefined ? {} : { ratedAt: n.ratedAt.toISOString() }),
+  ...(n.sourceUrl === undefined ? {} : { sourceUrl: n.sourceUrl }),
+  ...(n.linksWorkId === undefined ? {} : { linksWorkId: n.linksWorkId }),
 })
 
 export function notebookFromJson(j: J): Notebook {

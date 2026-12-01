@@ -119,8 +119,8 @@ export function readLibrary(doc: unknown): Library {
   }
 }
 
-/** The optional book keys of an entry (meta, readAt, finishedAt); absent keys stay absent. */
-type BookFields = Pick<NotebookEntry, "meta" | "readAt" | "finishedAt" | "pageCount" | "readPage" | "rating" | "queuedAt" | "trashedAt">
+/** The optional keys of an entry (book fields, ratedAt, the Links origin); absent keys stay absent. */
+type BookFields = Pick<NotebookEntry, "meta" | "readAt" | "finishedAt" | "pageCount" | "readPage" | "rating" | "queuedAt" | "trashedAt" | "ratedAt" | "sourceUrl" | "linksWorkId">
 
 const has = (o: Obj, k: string) => k in o && o[k] !== undefined
 const dateOrNull = (o: Obj, k: string, p: string) => (o[k] === null ? null : date(o, k, p))
@@ -147,6 +147,9 @@ function readBookFields(o: Obj, p: string): BookFields {
       out.rating = r
     }
   }
+  if (has(o, "ratedAt")) out.ratedAt = date(o, "ratedAt", p)
+  if (has(o, "sourceUrl")) out.sourceUrl = str(o, "sourceUrl", p)
+  if (has(o, "linksWorkId")) out.linksWorkId = str(o, "linksWorkId", p)
   return out
 }
 

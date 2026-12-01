@@ -60,6 +60,9 @@ export const notebookEntryValue = (x: NotebookEntry) => ({
   ...(x.rating === undefined ? {} : { rating: x.rating === null ? null : checkRating(x.rating) }),
   ...(x.queuedAt === undefined ? {} : { queuedAt: x.queuedAt }),
   ...(x.trashedAt === undefined ? {} : { trashedAt: x.trashedAt }),
+  ...(x.ratedAt === undefined ? {} : { ratedAt: x.ratedAt }),
+  ...(x.sourceUrl === undefined ? {} : { sourceUrl: s(x.sourceUrl) }),
+  ...(x.linksWorkId === undefined ? {} : { linksWorkId: s(x.linksWorkId) }),
 })
 
 const checkRating = (r: number) => {
@@ -91,9 +94,11 @@ const entryOf = (d: Record<string, any>, id: string) => {
   return e
 }
 
-/** [rating] 1 to 10 for entry [id]; null clears it. */
-export function setRating(d: Record<string, any>, id: string, rating: number | null) {
-  entryOf(d, id).rating = rating === null ? null : checkRating(rating)
+/** [rating] 1 to 10 for entry [id]; null clears it. [at] is when, kept as `ratedAt` (newest wins). */
+export function setRating(d: Record<string, any>, id: string, rating: number | null, at: Date = new Date()) {
+  const e = entryOf(d, id)
+  e.rating = rating === null ? null : checkRating(rating)
+  e.ratedAt = at
 }
 
 /**

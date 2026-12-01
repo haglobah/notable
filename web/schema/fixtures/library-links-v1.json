@@ -1,0 +1,75 @@
+{
+  "folders": {
+    "f-links": {
+      "title": "Links",
+      "parentId": null,
+      "createdAt": "2026-12-01T08:00:00.000Z",
+      "updatedAt": "2026-12-01T08:00:00.000Z"
+    }
+  },
+  "notebooks": {
+    "l-article": {
+      "docUrl": "automerge:larticlePlaceholderDocUrl",
+      "title": "Notes on the Synthesis of Form",
+      "folderId": "f-links",
+      "kind": "notebook",
+      "source": {
+        "kind": "epub",
+        "blob": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+        "layout": {
+          "w": 446,
+          "h": 595,
+          "em": 12
+        }
+      },
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-01T08:00:00.000Z",
+      "pageCount": 12,
+      "rating": 8,
+      "meta": {
+        "authors": [
+          "Christopher Alexander"
+        ],
+        "series": null,
+        "seriesIndex": null,
+        "description": null,
+        "publisher": "example.org",
+        "language": "en",
+        "isbn": null,
+        "published": "2026-11-30",
+        "subjects": []
+      },
+      "ratedAt": "2026-12-01T07:59:00.123Z",
+      "sourceUrl": "https://example.org/essays/synthesis?ref=links#top",
+      "linksWorkId": "8f1c2a3e-6b7d-4e5f-9a0b-1c2d3e4f5a6b"
+    },
+    "l-paper": {
+      "docUrl": "automerge:lpaperPlaceholderDocUrl",
+      "title": "Local-first software",
+      "folderId": "f-links",
+      "kind": "notebook",
+      "source": {
+        "kind": "pdf",
+        "blob": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      },
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-01T09:00:00.000Z",
+      "pageCount": 26,
+      "sourceUrl": "https://example.org/local-first.pdf",
+      "linksWorkId": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    },
+    "b-unstamped": {
+      "docUrl": "automerge:bunstampedPlaceholderDocUrl",
+      "title": "Unstamped",
+      "folderId": null,
+      "kind": "notebook",
+      "source": {
+        "kind": "pdf",
+        "blob": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      },
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-11-01T00:00:00.000Z",
+      "rating": 5
+    }
+  }
+}

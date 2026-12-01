@@ -11,6 +11,10 @@
  *                                            finishedAt); also the library of search-v1.json
  *   fixtures/search-v1.json                  that library and queries with their result ids,
  *                                            worked out by hand from docs/plans/ebook-features.md
+ *   fixtures/library-links-v1.json, .automerge  entries sent from Links (Readings): sourceUrl,
+ *                                            linksWorkId, ratedAt; Kotlin edits it and writes
+ *                                            library-links-edited-from-kotlin.automerge, which
+ *                                            must keep those keys
  * Stroke points are the Kotlin encoder's bytes from fixtures/sb2-strokes.json.
  *
  * Run: npm run fixtures (from web/schema). Regenerate only for an intentional schema change.
@@ -313,4 +317,31 @@ const natural: [string, string, number][] = [
 ]
 write("search-v1.json", JSON.stringify({ library: libraryToJson(books), cases: searchCases, browse: browseCases, natural }, null, 2) + "\n")
 
-console.log("wrote library-v1, notebook-v1, page-delete, code, books and search fixtures")
+// Readings ($HOTLUSTRE_APPDATA/readings/design.md): documents sent from Links, in a "Links" folder.
+// The Kotlin app doesn't know these keys; its edits must keep them (LinksFieldsTest.kt).
+const links: Library = {
+  folders: {
+    "f-links": { id: "f-links", title: "Links", parentId: null, createdAt: t("2026-12-01T08:00:00.000Z"), updatedAt: t("2026-12-01T08:00:00.000Z") },
+  },
+  notebooks: {
+    "l-article": {
+      ...book("l-article", "Notes on the Synthesis of Form", "f-links", EPUB_SOURCE, "2026-12-01T08:00:00.000Z", {
+        meta: { ...noMeta, authors: ["Christopher Alexander"], publisher: "example.org", language: "en", published: "2026-11-30" },
+        pageCount: 12, rating: 8, ratedAt: t("2026-12-01T07:59:00.123Z"),
+      }),
+      sourceUrl: "https://example.org/essays/synthesis?ref=links#top",
+      linksWorkId: "8f1c2a3e-6b7d-4e5f-9a0b-1c2d3e4f5a6b",
+    },
+    "l-paper": {
+      ...book("l-paper", "Local-first software", "f-links", { kind: "pdf", blob: PDF }, "2026-12-01T09:00:00.000Z", { pageCount: 26 }),
+      sourceUrl: "https://example.org/local-first.pdf",
+      linksWorkId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    },
+    // Rated by a writer that doesn't stamp ratedAt yet.
+    "b-unstamped": book("b-unstamped", "Unstamped", null, { kind: "pdf", blob: PDF }, "2026-11-01T00:00:00.000Z", { rating: 5 }),
+  },
+}
+write("library-links-v1.json", JSON.stringify(libraryToJson(links), null, 2) + "\n")
+write("library-links-v1.automerge", A.save(A.from(libraryValue(links) as Record<string, unknown>)))
+
+console.log("wrote library-v1, notebook-v1, page-delete, code, books, search and links fixtures")
