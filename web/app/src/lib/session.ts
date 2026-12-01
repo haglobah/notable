@@ -6,6 +6,7 @@
 import { Repo, type AutomergeUrl } from "@automerge/automerge-repo"
 import { WebSocketClientAdapter } from "@automerge/automerge-repo-network-websocket"
 import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-storage-indexeddb"
+import { at } from "./base.ts"
 
 export type Me = { username: string; libraryDocUrl: AutomergeUrl; maxBlobBytes: number }
 
@@ -28,7 +29,7 @@ export type Whoami = { state: "in"; me: Me; offline: boolean } | { state: "out" 
 export async function whoami(): Promise<Whoami> {
   let res: Response
   try {
-    res = await fetch("/api/me", { credentials: "same-origin" })
+    res = await fetch(at("/api/me"), { credentials: "same-origin" })
   } catch {
     const me = remembered()
     return me ? { state: "in", me, offline: true } : { state: "out" }
@@ -52,7 +53,7 @@ export class LoginError extends Error {}
 export async function login(username: string, password: string): Promise<void> {
   let res: Response
   try {
-    res = await fetch("/api/login", {
+    res = await fetch(at("/api/login"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username, password }),
@@ -75,7 +76,7 @@ const databaseFor = (username: string) => `notable-${username}`
 export function openRepo(me: Me): Repo {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:"
   return new Repo({
-    network: [new WebSocketClientAdapter(`${scheme}//${location.host}/sync`)],
+    network: [new WebSocketClientAdapter(`${scheme}//${location.host}${at("/sync")}`)],
     storage: new IndexedDBStorageAdapter(databaseFor(me.username)),
   })
 }
@@ -83,7 +84,7 @@ export function openRepo(me: Me): Repo {
 /** Ends the session and removes this device's copy of the account: docs, cached files, inbox. */
 export async function logout(me: Me | null, repo: Repo | null): Promise<void> {
   try {
-    await fetch("/api/logout", { method: "POST", credentials: "same-origin" })
+    await fetch(at("/api/logout"), { method: "POST", credentials: "same-origin" })
   } catch { /* offline: the local copy still goes */ }
   await repo?.shutdown().catch(() => {})
   forget()

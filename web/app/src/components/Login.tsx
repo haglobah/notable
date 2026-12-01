@@ -1,11 +1,12 @@
 import { createResource, createSignal, Show } from "solid-js"
 import { login, LoginError } from "../lib/session.ts"
 import { Wordmark } from "./Marks.tsx"
+import { at } from "../lib/base.ts"
 
 /** What the server offers (GET /api/login-methods); offline or an older server: the password only. */
 const loginMethods = async (): Promise<{ humaneTools: boolean }> => {
   try {
-    const r = await fetch("/api/login-methods")
+    const r = await fetch(at("/api/login-methods"))
     return r.ok ? ((await r.json()) as { humaneTools: boolean }) : { humaneTools: false }
   } catch {
     return { humaneTools: false }
@@ -69,7 +70,7 @@ export function Login(props: { notice?: string; onLoggedIn: () => void }) {
         </Show>
         <Show when={methods()?.humaneTools}>
           <div class="login-ht">
-            <a class="button" href="/api/oidc/start">Sign in with humane tools</a>
+            <a class="button" href={at("/api/oidc/start")}>Sign in with humane tools</a>
             <p class="login-or">or with a Notable username and password:</p>
           </div>
         </Show>

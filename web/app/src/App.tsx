@@ -13,6 +13,7 @@ import { TrashView } from "./components/TrashView.tsx"
 import { ReaderView } from "./components/ReaderView.tsx"
 import { CodeView } from "./components/CodeView.tsx"
 import { startImage } from "./image/service.ts"
+import { at, base } from "./lib/base.ts"
 
 type Phase =
   | { p: "checking" }
@@ -135,7 +136,7 @@ function LoggedIn(props: { me: Me; repo: Repo; library: DocHandle<unknown>; offl
   const session = { me: props.me, repo: props.repo, library, libraryHandle: props.library, uploads, connected, image, logOut: props.onLoggedOut }
   return (
     <SessionContext.Provider value={session}>
-      <Router root={Shell}>
+      <Router root={Shell} base={base}>
         <Route path="/" component={LibraryView} />
         <Route path="/f/:folderId" component={LibraryView} />
         <Route path="/trash" component={TrashView} />
@@ -172,9 +173,9 @@ function Shell(props: ParentProps) {
   return (
     <div class="shell">
       <header class="topbar">
-        <Wordmark href="/" />
+        <Wordmark href={at("/")} />
         <div class="topbar-end">
-          <a class="button text" href="/code">Code</a>
+          <a class="button text" href={at("/code")}>Code</a>
           <span class={`status${s.connected() ? " connected" : ""}`} role="status">
             {s.connected() ? "Connected" : "Offline"}
           </span>
@@ -208,7 +209,7 @@ function NotFound() {
   return (
     <div class="empty">
       <h2>There's nothing at this address</h2>
-      <p><a href="/">Go to the library</a>.</p>
+      <p><a href={at("/")}>Go to the library</a>.</p>
     </div>
   )
 }

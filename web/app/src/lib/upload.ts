@@ -9,6 +9,7 @@ import { bytesToHex } from "@noble/hashes/utils.js"
 import { DEFAULT_CANVAS_WIDTH, notebookEntryValue, notebookValue, type Background, type Page, type Source } from "@notable/schema"
 import { UploadFailure, type DocumentKind } from "./errors.ts"
 import { inspect, EPUB_LAYOUT } from "./pages.ts"
+import { at } from "./base.ts"
 
 export { UploadFailure, EPUB_LAYOUT }
 export type { DocumentKind }
@@ -77,7 +78,7 @@ export function xhrTransport(): BlobTransport {
   return (hash, file, onProgress) =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open("PUT", `/api/blobs/${hash}`)
+      xhr.open("PUT", at(`/api/blobs/${hash}`))
       xhr.upload.onprogress = e => onProgress(e.loaded)
       xhr.onerror = () => reject(networkFailure())
       xhr.onload = () => {
