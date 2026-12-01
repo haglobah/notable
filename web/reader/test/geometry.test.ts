@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { decodeStrokePoints, readNotebook } from "@notable/schema"
 import {
-  canvasWidthOf, contentHeight, resolveBackground, strokeStyle, toPagePoint, DEFAULT_CANVAS_HEIGHT_RATIO,
+  canvasWidthOf, contentHeight, resolveBackground, strokeStyle, toPagePoint, withinDocument, DEFAULT_CANVAS_HEIGHT_RATIO,
 } from "../src/geometry.ts"
 import { encodeSb2 } from "./sb2.ts"
 import { BLACK, RED, entry, nativeBg, notebookDoc, page, pdfBg, stroke } from "./fixtures.ts"
@@ -78,4 +78,12 @@ test("stroke style: signed ARGB, marker translucency, pressure pens vary width",
   const fountain = strokeStyle(stroke("f", [[0, 0]], { pen: "FOUNTAIN", size: 10 }))
   assert.ok(fountain.width(0.1) < fountain.width(0.9))
   assert.equal(fountain.width(null), 10)
+})
+
+test("a document page past the document's end is a blank page; one inside it, or of a count not known yet, stays", () => {
+  const bg = (index: number) => ({ kind: "document" as const, format: "pdf" as const, blob: "aa", index })
+  assert.deepEqual(withinDocument(bg(54), 55), bg(54))
+  assert.deepEqual(withinDocument(bg(55), 55), { kind: "native", template: "blank" })
+  assert.deepEqual(withinDocument(bg(58), undefined), bg(58))
+  assert.deepEqual(withinDocument({ kind: "native", template: "lined" }, 0), { kind: "native", template: "lined" })
 })

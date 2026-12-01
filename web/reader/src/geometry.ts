@@ -74,6 +74,16 @@ export function resolveBackground(nb: Notebook, entry: NotebookEntry, pageId: st
   }
 }
 
+/**
+ * [bg] once its document's page count is known: a page past the document's end (the pages an
+ * autoPdf notebook gets after the PDF's last) is a blank page with its ink, as Android draws it
+ * ("out of pages in pdf") and as Download PDF writes it.
+ */
+export function withinDocument(bg: PageBackground, pageCount: number | undefined): PageBackground {
+  if (bg.kind !== "document" || pageCount === undefined || (bg.index >= 0 && bg.index < pageCount)) return bg
+  return { kind: "native", template: "blank" }
+}
+
 /** Height in canvas px of a page that has no fixed size (native and image backgrounds). */
 export function contentHeight(page: Page, canvasWidth: number): number {
   const bottoms = [

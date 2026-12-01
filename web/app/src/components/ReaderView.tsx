@@ -5,7 +5,7 @@ import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
 import { markRead, readNotebook, setFinished, setOpenPage, setRating, setReading, type Notebook, type NotebookEntry, type Page } from "@notable/schema"
 import { edited, kindOf } from "../lib/library.ts"
 import {
-  canvasWidthOf, docKeyId, docKeyOf, downloadPdf, inkSignature, pageHeight, pagePixels, paintBackground, paintInk, resolveBackground,
+  canvasWidthOf, docKeyId, docKeyOf, downloadPdf, inkSignature, pageHeight, pagePixels, paintBackground, paintInk, resolveBackground, withinDocument,
   type DocKey, type PageBackground,
 } from "@notable/reader"
 import { reader } from "../lib/reader.ts"
@@ -459,9 +459,11 @@ function Pages(p: { nb: Notebook; entry: NotebookEntry; jump: Accessor<Jump | nu
   })
   const pages = createMemo(() => new Map(p.nb.pageOrder.map((id): [string, Sized] => {
     const page = p.nb.pages[id]
-    const bg = resolveBackground(p.nb, p.entry, id)
-    const key = docKeyOf(bg)
+    const resolved = resolveBackground(p.nb, p.entry, id)
+    const key = docKeyOf(resolved)
     const sz = key && sizes()[docKeyId(key)]
+    // A page past the document's end is blank once the document's page count is known.
+    const bg = withinDocument(resolved, Array.isArray(sz) && sz.length ? sz.length : undefined)
     const docSize = (Array.isArray(sz) && bg.kind === "document" ? sz[bg.index] : undefined) ?? null
     const height = pageHeight(page, bg, cw(), docSize ?? undefined)
     return [id, { id, page, bg, key, height, docSize }]
