@@ -11,6 +11,8 @@ let
 
   stateUnderVarLib = lib.hasPrefix "/var/lib/" cfg.stateDir;
 
+  environmentFiles = lib.optional (cfg.environmentFile != null) cfg.environmentFile ++ cfg.environmentFiles;
+
   environment = {
     NOTABLE_STATE_DIR = cfg.stateDir;
     NOTABLE_LISTEN = "${cfg.listenAddress}:${toString cfg.port}";
@@ -120,7 +122,7 @@ in
         in with humane tools", for the accounts humaneToolsLinks links (by the provider's user
         id, the same as humaneToolsUrl's). Needs publicOrigin, the `notable` client registered at
         the provider with publicOrigin + "/api/oidc/callback", and its secret as
-        NOTABLE_OIDC_CLIENT_SECRET in environmentFile.
+        NOTABLE_OIDC_CLIENT_SECRET in environmentFile or environmentFiles.
       '';
     };
 
@@ -142,6 +144,17 @@ in
       default = null;
       example = "/run/secrets/notable.env";
       description = "A file of secret environment variables (NOTABLE_OIDC_CLIENT_SECRET=…), outside the Nix store.";
+    };
+
+    environmentFiles = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "/run/secrets/notable-links.env" ];
+      description = ''
+        More files of secret environment variables, outside the Nix store, loaded after
+        environmentFile, for secrets that come from different places (e.g. one generated per
+        peer service). A variable set in a later file wins.
+      '';
     };
 
     trustProxy = mkOption {
@@ -182,8 +195,8 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.accountsUrl == null || (cfg.publicOrigin != null && cfg.environmentFile != null);
-        message = "services.notable-server.accountsUrl needs publicOrigin and an environmentFile holding NOTABLE_OIDC_CLIENT_SECRET";
+        assertion = cfg.accountsUrl == null || (cfg.publicOrigin != null && environmentFiles != [ ]);
+        message = "services.notable-server.accountsUrl needs publicOrigin and an environmentFile (or environmentFiles) holding NOTABLE_OIDC_CLIENT_SECRET";
       }
       {
         assertion = cfg.connectClients == { } || cfg.accountsUrl != null;
@@ -216,7 +229,7 @@ in
 
       serviceConfig = {
         ExecStart = lib.getExe cfg.package;
-        EnvironmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
+        EnvironmentFile = lib.mkIf (environmentFiles != [ ]) environmentFiles;
         User = cfg.user;
         Group = cfg.group;
         Restart = "on-failure";
