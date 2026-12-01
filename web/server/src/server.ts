@@ -18,6 +18,7 @@ import { authorizeUrl, exchangeCode, pkceChallenge, randomToken, userinfo, verif
 import { SignInFlows, type ConnectPurpose, type Purpose } from "./flows.ts"
 import { HttpError, json, readBody, readJson } from "./http.ts"
 import { openLinksBridge, type LinksBridge } from "./linksBridge.ts"
+import { assertDevLoginLocal, devAccount, withDevLink, DEV_EMAIL, DEV_USERNAME } from "./devLogin.ts"
 
 export const COOKIE = "notable_session"
 /** Binds a sign-in through the accounts provider to the browser that started it (flows.ts). */
@@ -149,7 +150,11 @@ export async function startServer(config: Config, log: (msg: string) => void = (
   const loginByIp = new FailureLimiter(30, 15 * 60_000)
   const libraryLocks = new Map<number, Promise<string>>()
   const ht = config.htUrl ? openHt(config.htUrl) : null
-  for (const name of accounts.setHtLinks(config.htLinks)) log(`NOTABLE_HT_LINKS names ${name}, which has no account; create it with notable-admin user add`)
+  if (config.devLogin) {
+    assertDevLoginLocal(config)
+    await devAccount(accounts)
+  }
+  for (const name of accounts.setHtLinks(config.devLogin ? withDevLink(config.htLinks) : config.htLinks)) log(`NOTABLE_HT_LINKS names ${name}, which has no account; create it with notable-admin user add`)
   const secureCookie = config.publicOrigin?.startsWith("https://") ?? false
   // Signing in through the humane.tools accounts provider (oidc.ts), and apps connecting through it.
   const oidc: OidcClient | null = config.accounts && config.publicOrigin
@@ -367,7 +372,29 @@ export async function startServer(config: Config, log: (msg: string) => void = (
     },
 
     /** What the login form offers (the PWA asks before showing it). */
-    "GET /api/login-methods": async (_req, res) => json(res, 200, { password: true, humaneTools: !!oidc, connect: [...config.connectClients.keys()] }),
+    "GET /api/login-methods": async (_req, res) => json(res, 200, {
+      password: true,
+      humaneTools: !!oidc,
+      connect: [...config.connectClients.keys()],
+      ...(config.devLogin ? { devLogin: { username: DEV_USERNAME, email: DEV_EMAIL, through: oidc ? "accounts" : "notable" } } : {}),
+    }),
+
+    // Dev login (devLogin.ts), local development only. With the accounts provider the browser goes
+    // through humane.tools' dev login, which signs it in there and comes back to "Sign in with
+    // humane tools"; without, or from a script, POST signs the dev account in here at once.
+    "GET /api/dev-login": async (_req, res) => {
+      if (!config.devLogin || !oidc) throw new HttpError(404, "not found")
+      redirect(res, withParams(`${oidc.accountsUrl}/api/auth/dev-login`, { then: `${config.publicOrigin}/api/oidc/start` }))
+    },
+
+    "POST /api/dev-login": async (req, res) => {
+      if (!config.devLogin) throw new HttpError(404, "not found")
+      if (req.headers.origin && !originAllowed(req)) throw new HttpError(403, "origin not allowed")
+      req.resume()
+      const user = await devAccount(accounts)
+      await ensureLibrary(user)
+      startSession(res, req, user, 200)
+    },
 
     // "Sign in with humane tools": the provider signs the browser in (silently when it already is
     // there), the callback gives it an ordinary session.

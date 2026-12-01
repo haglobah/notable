@@ -1,4 +1,5 @@
 import type { Argon2Params } from "./passwords.ts"
+import { assertDevLoginLocal } from "./devLogin.ts"
 
 export type Config = {
   stateDir: string
@@ -36,6 +37,8 @@ export type Config = {
   linksBridge: { secret: string; workerUrl: string | null } | null
   /** What the bridge may fetch for a document: the byte cap, and private addresses (local previews and tests only). */
   linksFetch: { maxBytes: number; allowPrivate: boolean }
+  /** One-click sign-in as the account `dev` (devLogin.ts). Local development only. */
+  devLogin: boolean
   argon2: Argon2Params
 }
 
@@ -146,7 +149,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(listen.slice(sep + 1))
   if (sep < 0 || !host || !Number.isInteger(port)) throw new Error(`NOTABLE_LISTEN must be host:port, got "${listen}"`)
   const publicOrigin = env.NOTABLE_PUBLIC_ORIGIN ? new URL(env.NOTABLE_PUBLIC_ORIGIN).origin : null
-  return {
+  const config: Config = {
     stateDir,
     host,
     port,
@@ -161,6 +164,9 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     ...accountsAndClients(env, publicOrigin),
     linksBridge: linksBridgeFromEnv(env),
     linksFetch: { maxBytes: int(env, "NOTABLE_LINKS_FETCH_MAX_MIB", 64) * 1024 * 1024, allowPrivate: bool(env.NOTABLE_LINKS_FETCH_PRIVATE) },
+    devLogin: bool(env.NOTABLE_DEV_LOGIN),
     argon2: argon2FromEnv(env),
   }
+  if (config.devLogin) assertDevLoginLocal(config)
+  return config
 }

@@ -1,13 +1,17 @@
 import { createResource, createSignal, Show } from "solid-js"
-import { login, LoginError } from "../lib/session.ts"
+import { devLogin, login, LoginError } from "../lib/session.ts"
 import { Wordmark } from "./Marks.tsx"
 import { at } from "../lib/base.ts"
 
-/** What the server offers (GET /api/login-methods); offline or an older server: the password only. */
-const loginMethods = async (): Promise<{ humaneTools: boolean }> => {
+/**
+ * What the server offers (GET /api/login-methods); offline or an older server: the password only.
+ * `devLogin` only on a local development server (server/src/devLogin.ts).
+ */
+type LoginMethods = { humaneTools: boolean; devLogin?: { username: string; email: string; through: "accounts" | "notable" } }
+const loginMethods = async (): Promise<LoginMethods> => {
   try {
     const r = await fetch(at("/api/login-methods"))
-    return r.ok ? ((await r.json()) as { humaneTools: boolean }) : { humaneTools: false }
+    return r.ok ? ((await r.json()) as LoginMethods) : { humaneTools: false }
   } catch {
     return { humaneTools: false }
   }
@@ -43,6 +47,19 @@ export function Login(props: { notice?: string; onLoggedIn: () => void }) {
   const [methods] = createResource(loginMethods)
   const [busy, setBusy] = createSignal(false)
 
+  const signInAsDev = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await devLogin()
+      props.onLoggedIn()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const submit = async (e: SubmitEvent) => {
     e.preventDefault()
     const form = new FormData(e.currentTarget as HTMLFormElement)
@@ -67,6 +84,16 @@ export function Login(props: { notice?: string; onLoggedIn: () => void }) {
         </div>
         <Show when={props.notice}>
           <p class="note" role="status">{props.notice}</p>
+        </Show>
+        <Show when={methods()?.devLogin}>
+          {dev => (
+            <div class="login-ht login-dev">
+              <p class="login-or">Development: sign in as {dev().through === "accounts" ? `${dev().username}, through humane tools' ${dev().email}` : dev().username}, a full account.</p>
+              <Show when={dev().through === "accounts"} fallback={<button class="button" type="button" disabled={busy()} onClick={signInAsDev}>Dev login</button>}>
+                <a class="button" href={at("/api/dev-login")}>Dev login</a>
+              </Show>
+            </div>
+          )}
         </Show>
         <Show when={methods()?.humaneTools}>
           <div class="login-ht">

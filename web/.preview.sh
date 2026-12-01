@@ -10,7 +10,8 @@
 #   NOTABLE_PREVIEW_HT_SUB    the humane.tools sub the seeded account is linked to (what Links sends
 #                             as x-account-sub for its signed-in user)
 #   NOTABLE_LINKS_WORKER_URL  the local Links worker, for pushing ratings to it (unset: no push)
-# The seeded account (preview/seed.ts): beat / notable-preview.
+# The seeded account (preview/seed.ts): beat / notable-preview. Dev login is on (the account `dev`,
+# server/src/devLogin.ts), signing in here: the pane can't reach a provider on this machine.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .preview/state
@@ -23,6 +24,7 @@ fi
 
 export NOTABLE_STATE_DIR="$PWD/.preview/state"
 export NOTABLE_LISTEN="127.0.0.1:$api_port"
+export NOTABLE_DEV_LOGIN=1
 export NOTABLE_LINKS_BRIDGE_SECRET="$(cat .preview/bridge-secret)"
 export NOTABLE_LINKS_WORKER_URL="${NOTABLE_LINKS_WORKER_URL:-}"
 # Pages on this machine may be sent too (a local test page); never in production.

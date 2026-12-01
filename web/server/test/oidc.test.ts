@@ -25,6 +25,11 @@ async function fakeProvider() {
     req.on("data", c => (body += c))
     req.on("end", () => {
       const url = new URL(req.url!, "http://x")
+      // ht's dev login (its ADR-009): signs the browser in as dev@humane.test, then leads on.
+      if (url.pathname === "/api/auth/dev-login") {
+        signedIn = { sub: "ht-dev", email: "dev@humane.test", verified: true }
+        return void res.writeHead(302, { location: url.searchParams.get("then")! }).end()
+      }
       if (url.pathname === "/api/auth/oauth2/authorize") {
         const q = url.searchParams
         const redirect = q.get("redirect_uri")!
@@ -294,6 +299,38 @@ describe("signing in through the humane.tools accounts provider", () => {
       assert.equal(url.searchParams.get("state"), "app-state")
       assert.equal(url.searchParams.get("code"), null)
     })
+  })
+})
+
+describe("dev login through the accounts provider", () => {
+  let provider: Awaited<ReturnType<typeof fakeProvider>>
+  let h: Harness
+  before(async () => {
+    provider = await fakeProvider()
+    const port = await freePort()
+    h = await startHarness({ port, publicOrigin: `http://127.0.0.1:${port}`, accounts: { url: provider.url, clientSecret: SECRET }, devLogin: true })
+  })
+  after(async () => {
+    await h.close()
+    await provider.close()
+  })
+
+  test("the login form offers it through the provider", async () => {
+    const r = await (await fetch(`${h.base}/api/login-methods`)).json()
+    assert.deepEqual(r.devLogin, { username: "dev", email: "dev@humane.test", through: "accounts" })
+  })
+
+  test("signs the browser in at humane tools as its dev account, and here as dev", async () => {
+    provider.setSignedIn(null)
+    const b = browser()
+    const first = await fetch(`${h.base}/api/dev-login`, { redirect: "manual" })
+    const to = new URL(first.headers.get("location")!)
+    assert.equal(to.origin + to.pathname, `${provider.url}/api/auth/dev-login`)
+    assert.equal(to.searchParams.get("then"), `${h.base}/api/oidc/start`)
+    const { url } = await b.go(`${h.base}/api/dev-login`, u => u.origin === h.base && u.pathname === "/")
+    assert.equal(url.searchParams.get("login_error"), null)
+    const me = await fetch(`${h.base}/api/me`, { headers: { cookie: b.cookieFor(new URL(h.base)) } })
+    assert.equal((await me.json()).username, "dev")
   })
 })
 

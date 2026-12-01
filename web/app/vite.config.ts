@@ -30,9 +30,12 @@ function precacheManifest(): Plugin {
   }
 }
 
+/** The server `vite` (dev) sends /api and /sync to; ../dev.sh names its own. */
+const api = process.env.NOTABLE_DEV_API ?? "http://127.0.0.1:3030"
+
 export default defineConfig({
   plugins: [solid(), wasm(), precacheManifest()],
   build: { target: "esnext", sourcemap: false },
   worker: { format: "es", plugins: () => [wasm()] },
-  server: { proxy: { "/api": "http://127.0.0.1:3030", "/sync": { target: "ws://127.0.0.1:3030", ws: true } } },
+  server: { proxy: { "/api": api, "/sync": { target: api.replace(/^http/, "ws"), ws: true } } },
 })

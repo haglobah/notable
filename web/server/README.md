@@ -36,6 +36,7 @@ printf 'a password\n' | NOTABLE_STATE_DIR=/var/lib/notable node src/cli.ts user 
 | `NOTABLE_LINKS_WORKER_URL` | unset | The Links worker, e.g. `https://worker.links.humane.tools`: where rating and finished changes of entries sent from Links go. Needs the secret. |
 | `NOTABLE_LINKS_FETCH_MAX_MIB` | `64` | Largest page or file the bridge fetches (and never more than `NOTABLE_MAX_BLOB_MIB`) |
 | `NOTABLE_LINKS_FETCH_PRIVATE` | `0` | `1`: the bridge may fetch from private and loopback addresses and any port. Local previews and tests only. |
+| `NOTABLE_DEV_LOGIN` | `0` | `1`: one-click sign-in as the account `dev`, local development only (refused unless every URL above is http on this machine). See [Dev login](#dev-login). |
 | `NOTABLE_SESSION_IDLE_DAYS` | `180` | A session unused this long expires |
 | `NOTABLE_ARGON2_MEMORY_KIB`, `NOTABLE_ARGON2_PASSES` | `19456`, `2` | argon2id cost (OWASP baseline). Existing hashes keep their own parameters. |
 
@@ -62,7 +63,9 @@ carry an allowed `Origin`.
 | `POST /api/login {username, password}` | `200 {token, username}` and sets the cookie. With `NOTABLE_HT_URL`, an email as `username` signs in with humane tools instead; `username` in the answer is still the Notable account's. `403` for an HT account that isn't linked or whose email is unverified, `503` when HT can't be reached. Returns `401` for a wrong password or an unknown user (same body, same argon2 cost). Returns `429` with `Retry-After` after 5 failures per username or 30 per IP in 15 minutes. |
 | `POST /api/signup {username, password}` | `201` like login. `404` unless open signup is enabled; `409` if the name is taken; `400` for a bad name or a password under 10 characters. |
 | `POST /api/logout` | `204`. Revokes this session and closes its sync sockets. |
-| `GET /api/login-methods` | `{password: true, humaneTools, connect: [app names]}`, no auth. The PWA shows "Sign in with humane tools" when `humaneTools`. |
+| `GET /api/login-methods` | `{password: true, humaneTools, connect: [app names]}`, no auth, and `devLogin: {username, email, through: "accounts" \| "notable"}` with `NOTABLE_DEV_LOGIN`. The PWA shows "Sign in with humane tools" when `humaneTools`, "Dev login" when `devLogin`. |
+| `GET /api/dev-login` | With `NOTABLE_DEV_LOGIN` and the accounts provider: `302` to the provider's dev login, which comes back to `/api/oidc/start`. `404` otherwise. |
+| `POST /api/dev-login` | With `NOTABLE_DEV_LOGIN`: `200 {token, username: "dev"}` and sets the cookie, as login does. `404` otherwise. |
 | `GET /api/oidc/start` | `302` to the accounts provider (code flow with PKCE; a state cookie binds it to this browser). `404` without `NOTABLE_ACCOUNTS_URL`. |
 | `GET /api/oidc/callback` | The provider's redirect back. Signs the browser in (session cookie, `302` to `/`) or finishes an app's connect; a failure goes to `/?login_error=<code>` (`SIGN_IN_ERRORS` in `src/server.ts`; the PWA shows a fixed text per code). |
 | `GET /api/connect?client&redirect_uri&state&code_challenge&code_challenge_method=S256` | An app (Flow) connects to the account of whoever signs in to humane tools in this browser: `302` to the provider, whose redirect back shows a consent page ("Connect Flow to your Notable library?"); a failed sign-in goes to `redirect_uri?error&state` at once. An unregistered app or redirect URL gets `400` and no redirect. |
@@ -159,6 +162,22 @@ change without one. Only the library entries a change's patches touch are looked
 
 The package grew from 56 to about 100 MiB with MuPDF (page counts), Readability, linkedom and
 fflate; MuPDF is loaded only on the first document.
+## Dev login
+
+For trying changes locally (ADR-003): `NOTABLE_DEV_LOGIN=1` signs in the account `dev` with one
+click, made on first start and linked to the accounts provider's dev account dev@humane.test (ht's
+ADR-009). With the provider, the button goes through humane.tools' own dev login and back, so the
+browser is signed in there too, as in Todos, Mail and Links; without one, or from a script, `POST
+/api/dev-login` signs in here.
+
+`web/dev.sh` runs the pipeline: ht's Todos backend from a checkout beside this one (`HT_DIR`,
+default `../ht`, with `apps/todos` installed) as the provider with dev login on and Notable as its
+`notable` client, this server, and the PWA at http://localhost:5173. State is in `web/.dev/`.
+
+```sh
+web/dev.sh                          # then open http://localhost:5173, click "Dev login"
+NOTABLE_DEV_API_PORT=3031 web/dev.sh  # when 3030 is taken (also NOTABLE_DEV_PORT, NOTABLE_DEV_ACCOUNTS_PORT)
+```
 
 ## Isolation design
 

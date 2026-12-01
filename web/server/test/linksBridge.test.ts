@@ -317,7 +317,7 @@ function baseConfig(h: Harness) {
   return {
     stateDir: h.stateDir, host: "127.0.0.1", port: 0, openSignup: false, publicOrigin: null, trustProxy: false,
     maxBlobBytes: 8 * 1024 * 1024, staticDir: null, sessionIdleDays: 180, htUrl: null, htLinks: new Map(), accounts: null,
-    connectClients: new Map(), linksBridge: null, linksFetch: { maxBytes: 8 * 1024 * 1024, allowPrivate: true },
+    connectClients: new Map(), linksBridge: null, linksFetch: { maxBytes: 8 * 1024 * 1024, allowPrivate: true }, devLogin: false,
     argon2: { memory: 1024, passes: 1, parallelism: 1 },
   }
 }

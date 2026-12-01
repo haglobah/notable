@@ -71,6 +71,17 @@ export async function login(username: string, password: string): Promise<void> {
   throw new LoginError(`Logging in failed (${res.status}). Try again in a moment.`)
 }
 
+/** Dev login (local development only, server/src/devLogin.ts): signs in the account `dev` here. */
+export async function devLogin(): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(at("/api/dev-login"), { method: "POST", credentials: "same-origin" })
+  } catch {
+    throw new LoginError("The server can't be reached. Check your connection, then try again.")
+  }
+  if (!res.ok) throw new LoginError(`Dev login failed (${res.status}).`)
+}
+
 const databaseFor = (username: string) => `notable-${username}`
 
 export function openRepo(me: Me): Repo {

@@ -98,6 +98,7 @@ export async function startHarness(overrides: Partial<Config> = {}): Promise<Har
     connectClients: new Map(),
     linksBridge: null,
     linksFetch: { maxBytes: 8 * 1024 * 1024, allowPrivate: true },
+    devLogin: false,
     // Cheap hashing keeps tests fast; production uses the defaults in config.ts.
     argon2: { memory: 1024, passes: 1, parallelism: 1 },
     ...overrides,
