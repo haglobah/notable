@@ -49,8 +49,10 @@ export function ReaderView() {
     onCleanup(() => h.off("change", read))
   })
 
-  // Opened: once per visit, so "Continue reading" and is:reading know about it.
-  createEffect(on(() => entry()?.id, id => {
+  // Opened: once per visit, so "Continue reading" and is:reading know about it. On the id's memo, not
+  // on entry(): that is a new object after every library change, this write's too, so it wrote again.
+  const entryId = createMemo(() => entry()?.id)
+  createEffect(on(entryId, id => {
     if (!id) return
     try {
       s.libraryHandle.change((d: any) => markRead(d, id, new Date()))
@@ -603,11 +605,10 @@ function PageView(p: { sized: Sized; cw: number; n: number; index: number; curre
   const pixels = createMemo(() => pagePixels(width(), p.sized.height, p.cw, window.devicePixelRatio),
     undefined, { equals: (a, b) => a?.w === b?.w && a?.h === b?.h })
 
-  // Background: document page bitmap, template or image.
+  // Background: document page bitmap, template or image. Drawn again only when one of these changes:
+  // p.sized is a new object after every change to the notebook or the library.
   const bgSig = createMemo(() => JSON.stringify(p.sized.bg))
-  createEffect(() => {
-    const px = pixels(), on = near()
-    bgSig()
+  createEffect(on([pixels, near, bgSig], ([px, on]) => {
     if (!px || !on) {
       bgCanvas.width = 0; bgCanvas.height = 0
       return
@@ -624,13 +625,11 @@ function PageView(p: { sized: Sized; cw: number; n: number; index: number; curre
     paintBackground(reader, bgCanvas.getContext("2d")!, p.sized.bg, px, p.cw, p.sized.height, () => alive)
       .catch(e => alive && setProblem((e as Error).message))
       .finally(() => isDocument && setLoading(false))
-  })
+  }))
 
   // Ink: images and strokes.
   const inkSig = createMemo(() => inkSignature(p.sized.page))
-  createEffect(() => {
-    const px = pixels(), on = near()
-    inkSig()
+  createEffect(on([pixels, near, inkSig], ([px, on]) => {
     if (!px || !on) {
       inkCanvas.width = 0; inkCanvas.height = 0
       return
@@ -645,7 +644,7 @@ function PageView(p: { sized: Sized; cw: number; n: number; index: number; curre
       inkCanvas.width = px.w; inkCanvas.height = px.h
       inkCanvas.getContext("2d")!.drawImage(ink, 0, 0)
     })
-  })
+  }))
 
   const message = () => problem() ?? (p.docError ? `This document can't be opened: ${p.docError.message}` : null)
   // Quads are ul, ur, ll, lr in document points; the page is the document page scaled to its width.

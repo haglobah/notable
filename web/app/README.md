@@ -12,6 +12,8 @@ NOTABLE_STATE_DIR=/tmp/notable NOTABLE_STATIC_DIR=$PWD/dist node ../server/src/m
 ```
 
 `npm run dev` runs Vite on its own port and proxies `/api` and `/sync` to a server on `:3030`.
+`npm run e2e` builds and opens a PDF and an EPUB in headless Chromium against a real server
+(`e2e/`; playwright-core's browsers, or `NOTABLE_E2E_CHROMIUM`; skipped without one).
 The service worker registers only in production builds.
 
 ## How it works
