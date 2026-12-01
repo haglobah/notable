@@ -85,16 +85,6 @@ export function Login(props: { notice?: string; onLoggedIn: () => void }) {
         <Show when={props.notice}>
           <p class="note" role="status">{props.notice}</p>
         </Show>
-        <Show when={methods()?.devLogin}>
-          {dev => (
-            <div class="login-ht login-dev">
-              <p class="login-or">Development: sign in as {dev().through === "accounts" ? `${dev().username}, through humane tools' ${dev().email}` : dev().username}, a full account.</p>
-              <Show when={dev().through === "accounts"} fallback={<button class="button" type="button" disabled={busy()} onClick={signInAsDev}>Dev login</button>}>
-                <a class="button" href={at("/api/dev-login")}>Dev login</a>
-              </Show>
-            </div>
-          )}
-        </Show>
         <Show when={methods()?.humaneTools}>
           <div class="login-ht">
             <a class="button" href={at("/api/oidc/start")}>Sign in with humane tools</a>
@@ -115,6 +105,16 @@ export function Login(props: { notice?: string; onLoggedIn: () => void }) {
           </Show>
           <button class="button" type="submit" disabled={busy()}>{busy() ? "Logging in…" : "Log in"}</button>
         </form>
+        <Show when={methods()?.devLogin}>
+          {dev => (
+            <section class="login-dev" data-testid="dev-login">
+              <p>Development: sign in as {dev().through === "accounts" ? dev().email : dev().username}, a full account.</p>
+              <Show when={dev().through === "accounts"} fallback={<button type="button" disabled={busy()} onClick={signInAsDev}>Dev login</button>}>
+                <a href={at("/api/dev-login")}>Dev login</a>
+              </Show>
+            </section>
+          )}
+        </Show>
       </div>
     </main>
   )

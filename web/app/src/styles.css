@@ -125,6 +125,15 @@ button, input { font: inherit; color: inherit; }
 .login-ht { display: grid; gap: 0.75rem; }
 .login-ht .button { width: 100%; text-decoration: none; text-align: center; }
 .login-or { margin: 0; color: var(--graphite); font-size: 0.9rem; text-align: center; }
+/* Local development only (server/src/devLogin.ts), drawn as in humane tools' other apps. */
+.login-dev { display: grid; gap: 0.5rem; padding-top: 1rem; border-top: 1px dashed var(--rule); }
+.login-dev p { margin: 0; color: var(--graphite-soft); font-size: 0.85rem; text-wrap: pretty; }
+.login-dev a, .login-dev button {
+  display: block; padding: 0.6rem 1rem; border-radius: var(--radius-control); border: 1px dashed var(--graphite-soft);
+  background: transparent; color: var(--graphite); font: inherit; font-size: 0.9rem; font-weight: 500; text-align: center; text-decoration: none; cursor: pointer;
+}
+.login-dev a:hover, .login-dev button:hover { background: var(--sheet); }
+.login-dev button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ---- app shell ---- */
 .shell { max-width: calc(var(--measure) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) calc(6rem + env(safe-area-inset-bottom)); }
