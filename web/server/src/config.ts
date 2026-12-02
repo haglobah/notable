@@ -40,6 +40,10 @@ export type Config = {
   /** One-click sign-in as the account `dev` (devLogin.ts). Local development only. */
   devLogin: boolean
   argon2: Argon2Params
+  /** A doc no peer has sent or received a message for this long leaves memory (idleDocs.ts). */
+  docIdleMs: number
+  /** Prometheus metrics on 127.0.0.1:<port>/metrics (metrics.ts). Null: off. */
+  metricsPort: number | null
 }
 
 /** OWASP's argon2id baseline: 19 MiB, 2 passes, 1 lane. */
@@ -166,6 +170,8 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): Config {
     linksFetch: { maxBytes: int(env, "NOTABLE_LINKS_FETCH_MAX_MIB", 64) * 1024 * 1024, allowPrivate: bool(env.NOTABLE_LINKS_FETCH_PRIVATE) },
     devLogin: bool(env.NOTABLE_DEV_LOGIN),
     argon2: argon2FromEnv(env),
+    docIdleMs: int(env, "NOTABLE_DOC_IDLE_MINUTES", 10) * 60_000,
+    metricsPort: env.NOTABLE_METRICS_PORT ? int(env, "NOTABLE_METRICS_PORT", 0) : null,
   }
   if (config.devLogin) assertDevLoginLocal(config)
   return config

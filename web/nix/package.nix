@@ -19,6 +19,7 @@ buildNpmPackage {
     fileset = fs.unions [
       ../package.json
       ../package-lock.json
+      ../scripts/patch-deps.mjs
       ../schema/package.json
       ../schema/src
       ../schema/runtime
@@ -45,6 +46,7 @@ buildNpmPackage {
   # The server needs no build (Node 24 strips TypeScript types at load time); the PWA does.
   buildPhase = ''
     runHook preBuild
+    node scripts/patch-deps.mjs
     npm run build --workspace @notable/app
     runHook postBuild
   '';
@@ -60,6 +62,8 @@ buildNpmPackage {
     # packages (Vite, Solid, MuPDF), which the server never loads.
     rm -rf node_modules
     npm ci --omit=dev --workspace @notable/server --ignore-scripts --offline --no-audit --no-fund
+    # The fixes postinstall would apply (scripts/patch-deps.mjs); --ignore-scripts skipped it.
+    node scripts/patch-deps.mjs
     # Nothing runs the .bin shims.
     find node_modules -name .bin -type d -prune -exec rm -rf {} +
 

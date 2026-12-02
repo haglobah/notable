@@ -319,5 +319,7 @@ function baseConfig(h: Harness) {
     maxBlobBytes: 8 * 1024 * 1024, staticDir: null, sessionIdleDays: 180, htUrl: null, htLinks: new Map(), accounts: null,
     connectClients: new Map(), linksBridge: null, linksFetch: { maxBytes: 8 * 1024 * 1024, allowPrivate: true }, devLogin: false,
     argon2: { memory: 1024, passes: 1, parallelism: 1 },
+    docIdleMs: 10 * 60_000,
+    metricsPort: null,
   }
 }

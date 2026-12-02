@@ -9,6 +9,9 @@
     "app",
     "repl"
   ],
+  "scripts": {
+    "postinstall": "node scripts/patch-deps.mjs"
+  },
   "engines": {
     "node": ">=24"
   }

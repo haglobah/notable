@@ -19,6 +19,8 @@ import { SignInFlows, type ConnectPurpose, type Purpose } from "./flows.ts"
 import { HttpError, json, readBody, readJson } from "./http.ts"
 import { openLinksBridge, type LinksBridge } from "./linksBridge.ts"
 import { assertDevLoginLocal, devAccount, withDevLink, DEV_EMAIL, DEV_USERNAME } from "./devLogin.ts"
+import { IdleDocs, releaseMemory } from "./idleDocs.ts"
+import { serveMetrics } from "./metrics.ts"
 
 export const COOKIE = "notable_session"
 /** Binds a sign-in through the accounts provider to the browser that started it (flows.ts). */
@@ -29,6 +31,7 @@ const SERVER_PEER_ID = "notable-server" as PeerId
 const MAX_SYNC_MESSAGE = 256 * 1024 * 1024
 const SESSION_SWEEP_MS = 30_000
 const GC_INTERVAL_MS = 6 * 3600_000
+const IDLE_SWEEP_MS = 60_000
 
 export type RunningServer = {
   port: number
@@ -38,6 +41,8 @@ export type RunningServer = {
   links: LinksBridge | null
   close: () => Promise<void>
   collectGarbage: () => Promise<void>
+  /** Unloads the docs idle for config.docIdleMs now (it also runs every minute); resolves to how many. */
+  unloadIdleDocs: () => Promise<number>
 }
 
 type Auth = { user: SessionUser; via: "bearer" | "cookie" }
@@ -133,7 +138,8 @@ export async function startServer(config: Config, log: (msg: string) => void = (
   await blobs.init()
 
   const storage = new NodeFSStorageAdapter(join(config.stateDir, "docs"))
-  const adapter = new AuthenticatedServerAdapter(accounts, log)
+  const idle = new IdleDocs(config.docIdleMs)
+  const adapter = new AuthenticatedServerAdapter(accounts, log, id => idle.touch(id))
   const repo = new Repo({
     network: [adapter],
     storage,
@@ -592,6 +598,21 @@ export async function startServer(config: Config, log: (msg: string) => void = (
   const gcTimer = setInterval(() => void collectGarbage().catch(e => log(`gc failed: ${e}`)), GC_INTERVAL_MS)
   gcTimer.unref()
 
+  // --- memory ----------------------------------------------------------------------------------
+
+  const unloadIdleDocs = async () => {
+    const n = await idle.sweep(repo, id => links?.watches(id) ?? false)
+    if (n > 0) releaseMemory()
+    return n
+  }
+  const idleTimer = setInterval(() => void unloadIdleDocs().catch(e => log(`unloading idle docs failed: ${e}`)), IDLE_SWEEP_MS)
+  idleTimer.unref()
+  const metrics = config.metricsPort === null ? null : serveMetrics(config.metricsPort, {
+    sockets: () => adapter.sockets,
+    docsLoaded: () => Object.keys(repo.handles).length,
+    docsUnloaded: () => idle.unloaded,
+  }, log)
+
   await new Promise<void>(resolve => http.listen(config.port, config.host, resolve))
   const address = http.address()
   const port = typeof address === "object" && address ? address.port : config.port
@@ -602,10 +623,13 @@ export async function startServer(config: Config, log: (msg: string) => void = (
     repo,
     links,
     collectGarbage,
+    unloadIdleDocs,
     close: async () => {
       await links?.close()
       clearInterval(sweep)
       clearInterval(gcTimer)
+      clearInterval(idleTimer)
+      metrics?.close()
       adapter.disconnect()
       wss.close()
       await new Promise<void>(resolve => {

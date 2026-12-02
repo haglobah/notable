@@ -27,6 +27,7 @@ let
     NOTABLE_HT_LINKS = lib.concatStringsSep "," (lib.mapAttrsToList (name: email: "${name}=${email}") cfg.humaneToolsLinks);
   }
   // lib.optionalAttrs (cfg.accountsUrl != null) { NOTABLE_ACCOUNTS_URL = cfg.accountsUrl; }
+  // lib.optionalAttrs (cfg.metricsPort != null) { NOTABLE_METRICS_PORT = toString cfg.metricsPort; }
   // lib.optionalAttrs (cfg.connectClients != { }) {
     NOTABLE_CONNECT_CLIENTS = lib.concatStringsSep "," (
       lib.concatLists (lib.mapAttrsToList (name: urls: map (url: "${name}=${url}") urls) cfg.connectClients)
@@ -170,6 +171,16 @@ in
       type = types.ints.positive;
       default = 512;
       description = "Largest file upload, in MiB.";
+    };
+
+    metricsPort = mkOption {
+      type = types.nullOr types.port;
+      default = null;
+      example = 3049;
+      description = ''
+        Serve Prometheus metrics on 127.0.0.1:<port>/metrics (memory, docs loaded, sync sockets).
+        Null: no metrics listener.
+      '';
     };
 
     environment = mkOption {

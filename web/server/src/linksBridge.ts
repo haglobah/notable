@@ -40,6 +40,8 @@ export type LinksBridge = {
   routes: Record<string, Handler>
   /** Sends the readings that are due now; resolves when this round is done. */
   pushNow: () => Promise<void>
+  /** A library the bridge watches: it must stay loaded, or its change listener goes with it. */
+  watches: (documentId: DocumentId) => boolean
   close: () => Promise<void>
 }
 
@@ -141,6 +143,7 @@ export function openLinksBridge(d: BridgeDeps): LinksBridge | null {
   const locks = new Locks()
   const fetches = new Semaphore(PARALLEL_FETCHES)
   const watched = new Map<number, Promise<DocHandle<D>>>()
+  const watchedDocs = new Set<string>()
   const unsubscribe: (() => void)[] = []
   let closed = false
 
@@ -167,6 +170,7 @@ export function openLinksBridge(d: BridgeDeps): LinksBridge | null {
     if (!p) {
       p = (async () => {
         const docId = await d.ensureLibrary(user)
+        watchedDocs.add(docId)
         const handle = await repo.find<D>(stringifyAutomergeUrl(docId as DocumentId))
         const listener = (c: DocHandleChangePayload<D>) => onChange(user, handle, c)
         handle.on("change", listener)
@@ -501,6 +505,7 @@ export function openLinksBridge(d: BridgeDeps): LinksBridge | null {
   return {
     routes,
     pushNow,
+    watches: documentId => watchedDocs.has(documentId),
     close: async () => {
       closed = true
       if (timer) clearTimeout(timer)

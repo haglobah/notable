@@ -38,6 +38,8 @@ printf 'a password\n' | NOTABLE_STATE_DIR=/var/lib/notable node src/cli.ts user 
 | `NOTABLE_LINKS_FETCH_PRIVATE` | `0` | `1`: the bridge may fetch from private and loopback addresses and any port. Local previews and tests only. |
 | `NOTABLE_DEV_LOGIN` | `0` | `1`: one-click sign-in as the account `dev`, local development only (refused unless every URL above is http on this machine). See [Dev login](#dev-login). |
 | `NOTABLE_SESSION_IDLE_DAYS` | `180` | A session unused this long expires |
+| `NOTABLE_DOC_IDLE_MINUTES` | `10` | A doc no device has synced this long leaves memory (see [Memory](#memory)) |
+| `NOTABLE_METRICS_PORT` | unset | Prometheus metrics on `127.0.0.1:<port>/metrics`; unset: none (see [Memory](#memory)) |
 | `NOTABLE_ARGON2_MEMORY_KIB`, `NOTABLE_ARGON2_PASSES` | `19456`, `2` | argon2id cost (OWASP baseline). Existing hashes keep their own parameters. |
 
 State layout:
@@ -47,6 +49,36 @@ State layout:
 - `tmp/`: in-flight uploads, emptied on start.
 
 Back up the whole directory.
+
+## Memory
+
+A loaded Automerge doc costs about 50 times its size on disk: Automerge keeps a JS object for
+every map and list, and a PDF notebook has a page map per page of its PDF (a 2,466-page book: 121
+kB on disk, 11 MB loaded). automerge-repo keeps every doc a device has synced loaded until the
+process ends, and the tablet syncs every notebook, so the whole library lived in memory: 368
+notebooks, 13 MB on disk, 800 MB of RSS (2026-12-02).
+
+So `src/idleDocs.ts` unloads a doc once no message for it has gone either way for
+`NOTABLE_DOC_IDLE_MINUTES`, checked every minute. The next message loads it from disk again, as
+after a restart. Libraries the Links bridge watches stay loaded. A sweep that unloaded something
+ends with a full GC that returns the freed memory to the system (50 to 200 ms); after an ordinary
+one V8 kept the pages, and RSS stayed at 700 MB with 21 MB of heap in use. Measured on that
+library: 710 MB of RSS while the tablet syncs everything, 240 MB once it is idle (134 MB at boot). Unloading relies on two fixes to
+automerge-repo 2.5.6 that `web/scripts/patch-deps.mjs` applies after every install (postinstall,
+and in `nix/package.nix`): without them an unloaded doc stays reachable for good, and unloading
+writes an empty doc over the stored one. A third fix there keeps a device that drops off while
+sending a new doc from ending the process when the next device asks for that doc. The script refuses another automerge-repo version, so an
+upgrade means checking whether the fixes are still needed.
+
+`NOTABLE_METRICS_PORT` serves, on 127.0.0.1 only:
+
+| Series | Meaning |
+|---|---|
+| `process_resident_memory_bytes`, `process_start_time_seconds` | RSS; start time (restarts) |
+| `nodejs_heap_size_used_bytes`, `nodejs_heap_size_total_bytes`, `nodejs_external_memory_bytes` | V8 heap; memory outside it (Automerge's and MuPDF's WASM) |
+| `notable_docs_loaded` | Docs in memory |
+| `notable_docs_unloaded_total` | Docs unloaded after sitting idle |
+| `notable_sync_sockets` | Open sync WebSockets |
 
 ## HTTP API
 

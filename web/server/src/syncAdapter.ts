@@ -47,12 +47,18 @@ export class AuthenticatedServerAdapter extends NetworkAdapter {
   #resolveReady?: () => void
   #readyPromise = new Promise<void>(r => (this.#resolveReady = r))
   log: (msg: string) => void
+  /** Called for every doc message that passes, in and out (idleDocs.ts). */
+  onDocMessage: (documentId: DocumentId) => void
 
-  constructor(accounts: Accounts, log: (msg: string) => void = () => {}) {
+  constructor(accounts: Accounts, log: (msg: string) => void = () => {}, onDocMessage: (documentId: DocumentId) => void = () => {}) {
     super()
     this.accounts = accounts
     this.log = log
+    this.onDocMessage = onDocMessage
   }
+
+  /** Open sync sockets. */
+  get sockets() { return this.#conns.size }
 
   isReady() { return this.#ready }
   whenReady() { return this.#readyPromise }
@@ -157,6 +163,7 @@ export class AuthenticatedServerAdapter extends NetworkAdapter {
         if (!hasDoc) return
         if (this.accounts.claimDoc(documentId, conn.user.id)) {
           this.#recordSynced(conn.peerId, documentId)
+          this.onDocMessage(documentId)
           return void this.emit("message", msg)
         }
         return this.#unavailable(conn, documentId)
@@ -164,12 +171,16 @@ export class AuthenticatedServerAdapter extends NetworkAdapter {
         if (!hasDoc) return
         if (this.accounts.ownsDoc(documentId, conn.user.id)) {
           this.#recordSynced(conn.peerId, documentId)
+          this.onDocMessage(documentId)
           return void this.emit("message", msg)
         }
         return this.#unavailable(conn, documentId)
       case "ephemeral":
       case "doc-unavailable":
-        if (hasDoc && this.accounts.ownsDoc(documentId, conn.user.id)) this.emit("message", msg)
+        if (hasDoc && this.accounts.ownsDoc(documentId, conn.user.id)) {
+          this.onDocMessage(documentId)
+          this.emit("message", msg)
+        }
         return
       default:
         // remote-subscription-change, remote-heads-changed, and anything unknown.
@@ -231,6 +242,7 @@ export class AuthenticatedServerAdapter extends NetworkAdapter {
       return
     }
     if ("data" in message && message.data?.byteLength === 0) return
+    this.onDocMessage(documentId as DocumentId)
     this.#sendRaw(conn, message)
   }
 }

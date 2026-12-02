@@ -101,6 +101,8 @@ export async function startHarness(overrides: Partial<Config> = {}): Promise<Har
     devLogin: false,
     // Cheap hashing keeps tests fast; production uses the defaults in config.ts.
     argon2: { memory: 1024, passes: 1, parallelism: 1 },
+    docIdleMs: 10 * 60_000,
+    metricsPort: null,
     ...overrides,
   })
   const base = `http://127.0.0.1:${server.port}`
