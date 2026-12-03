@@ -7,6 +7,7 @@
  */
 import { docKeyId, entryFromWire, type DocKey, type WorkerRequest, type WorkerResponse } from "./pdfProtocol.ts"
 import { outlineOf, searchDoc } from "./bookText.ts"
+import { pageTextOf } from "./pageText.ts"
 
 // mupdf.js initializes its WASM with top-level await. Importing it statically would keep this
 // module from finishing evaluation, and messages that arrive before onmessage is set are dropped,
@@ -103,6 +104,10 @@ async function answer(req: WorkerRequest, post: (m: WorkerResponse, transfer?: T
     else if (req.type === "render") {
       const bitmap = await render(req.key, req.index, req.width)
       post({ id: req.id, type: "render", bitmap }, [bitmap])
+    } else if (req.type === "text") {
+      const doc = await document(req.key)
+      if (req.index < 0 || req.index >= doc.countPages()) throw new Error(`page ${req.index + 1} does not exist`)
+      post({ id: req.id, type: "text", text: pageTextOf(doc, req.index) })
     } else if (req.type === "outline") {
       post({ id: req.id, type: "outline", outline: outlineOf(await document(req.key)) })
     } else if (req.type === "search") {

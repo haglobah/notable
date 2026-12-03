@@ -3,9 +3,10 @@
  * per request. Each app says how to start its worker and where its blobs are.
  */
 import type { NotebookEntry } from "@notable/schema"
-import { entryToWire, type DocKey, type WorkerRequest, type WorkerResponse } from "./pdfProtocol.ts"
+import { docKeyId, entryToWire, type DocKey, type WorkerRequest, type WorkerResponse } from "./pdfProtocol.ts"
 import type { BlobUrl } from "./worker.ts"
 import type { OutlineEntry, SearchHit } from "./bookText.ts"
+import type { PageText } from "./pageText.ts"
 
 export type ReaderOptions = {
   /** Starts the app's worker entry, which calls servePdfWorker (`new Worker(new URL(…), {type: "module"})`). */
@@ -25,6 +26,8 @@ export type Reader = {
   outline(key: DocKey): Promise<OutlineEntry[]>
   /** Every document page with a hit; [progress] counts pages searched. */
   search(key: DocKey, query: string, progress?: (done: number, total: number) => void): Promise<SearchHit[]>
+  /** A document page's text lines and links (pageText.ts); the last few are kept. */
+  pageText(key: DocKey, index: number): Promise<PageText>
   /** An image blob (page images, image backgrounds); the last few are kept. */
   loadImage(hash: string): Promise<ImageBitmap>
 }
@@ -68,6 +71,7 @@ export function createReader(opts: ReaderOptions): Reader {
   }
 
   const images = new Map<string, Promise<ImageBitmap>>()
+  const texts = new Map<string, Promise<PageText>>()
 
   return {
     async pageSizes(key) {
@@ -94,6 +98,21 @@ export function createReader(opts: ReaderOptions): Reader {
       const r = await call({ type: "search", key, query }, [], progress)
       if (r.type !== "search") throw new Error("unexpected worker reply")
       return r.hits
+    },
+    pageText(key, index) {
+      const k = `${docKeyId(key)}#${index}`
+      let p = texts.get(k)
+      if (p) texts.delete(k)
+      else {
+        p = call({ type: "text", key, index }).then(r => {
+          if (r.type !== "text") throw new Error("unexpected worker reply")
+          return r.text
+        })
+        p.catch(() => texts.delete(k))
+      }
+      texts.set(k, p)
+      if (texts.size > 32) texts.delete(texts.keys().next().value!)
+      return p
     },
     loadImage(hash) {
       let p = images.get(hash)

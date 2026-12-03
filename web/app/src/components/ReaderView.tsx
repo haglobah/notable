@@ -5,7 +5,7 @@ import type { AutomergeUrl, DocHandle } from "@automerge/automerge-repo"
 import { markRead, readNotebook, setFinished, setOpenPage, setRating, setReading, type Notebook, type NotebookEntry, type Page } from "@notable/schema"
 import { edited, kindOf } from "../lib/library.ts"
 import {
-  canvasWidthOf, docKeyId, docKeyOf, downloadPdf, inkSignature, pageHeight, pagePixels, paintBackground, paintInk, resolveBackground, withinDocument,
+  canvasWidthOf, docKeyId, docKeyOf, downloadPdf, inkSignature, pageHeight, pagePixels, paintBackground, paintInk, resolveBackground, withinDocument, textLayer,
   type DocKey, type PageBackground,
 } from "@notable/reader"
 import { reader } from "../lib/reader.ts"
@@ -523,6 +523,11 @@ function Pages(p: { nb: Notebook; entry: NotebookEntry; jump: Accessor<Jump | nu
     if (i >= 0) show(i)
   }, { defer: true }))
 
+  const followLink = (key: DocKey, docPage: number) => {
+    const id = pagesOfDocument(p.nb, p.entry, key).get(docPage)
+    if (id) show(p.nb.pageOrder.indexOf(id))
+  }
+
   // One page at a time: keys, taps at the edges and swipes turn pages.
   const turn = (by: number) => show(current() + by)
   const onKey = (ev: KeyboardEvent) => {
@@ -543,6 +548,7 @@ function Pages(p: { nb: Notebook; entry: NotebookEntry; jump: Accessor<Jump | nu
     const s = swipe
     swipe = null
     if (!s || s.id !== ev.pointerId || layout() !== "paged") return
+    if ((ev.target as Element).closest("a") || !(getSelection()?.isCollapsed ?? true)) return
     const dx = ev.clientX - s.x, dy = ev.clientY - s.y
     if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) return turn(dx < 0 ? 1 : -1)
     if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
@@ -562,7 +568,8 @@ function Pages(p: { nb: Notebook; entry: NotebookEntry; jump: Accessor<Jump | nu
               <Show when={pages().get(id)}>
                 {x => (
                   <PageView sized={x()} cw={cw()} n={i() + 1} index={i()} current={layout() === "paged" && i() === current()}
-                    docError={docError(x().key)} hits={p.highlights().get(id)} onCurrent={() => { if (layout() === "scroll") reportScrolled(i()) }} />
+                    docError={docError(x().key)} hits={p.highlights().get(id)} onCurrent={() => { if (layout() === "scroll") reportScrolled(i()) }}
+                    onDocPage={followLink} />
                 )}
               </Show>
             )}
@@ -583,8 +590,9 @@ function Pages(p: { nb: Notebook; entry: NotebookEntry; jump: Accessor<Jump | nu
   )
 }
 
-function PageView(p: { sized: Sized; cw: number; n: number; index: number; current: boolean; docError: Error | null; hits: number[][] | undefined; onCurrent: () => void }) {
+function PageView(p: { sized: Sized; cw: number; n: number; index: number; current: boolean; docError: Error | null; hits: number[][] | undefined; onCurrent: () => void; onDocPage: (key: DocKey, docPage: number) => void }) {
   let box!: HTMLLIElement
+  let textBox!: HTMLDivElement
   let bgCanvas!: HTMLCanvasElement
   let inkCanvas!: HTMLCanvasElement
   const [near, setNear] = createSignal(false)
@@ -648,6 +656,17 @@ function PageView(p: { sized: Sized; cw: number; n: number; index: number; curre
     })
   }))
 
+  createEffect(on([near, bgSig, () => p.sized.docSize], ([on, , size]) => {
+    textBox.replaceChildren()
+    const bg = p.sized.bg, key = p.sized.key
+    if (!on || !size || !key || bg.kind !== "document") return
+    let alive = true
+    onCleanup(() => { alive = false })
+    reader.pageText(key, bg.index).then(t => {
+      if (alive) textBox.replaceChildren(textLayer(t, size, docPage => p.onDocPage(key, docPage)))
+    }, () => {})
+  }))
+
   const message = () => problem() ?? (p.docError ? `This document can't be opened: ${p.docError.message}` : null)
   // Quads are ul, ur, ll, lr in document points; the page is the document page scaled to its width.
   const hitPolygons = () => (p.hits ?? []).map(q => `${q[0]},${q[1]} ${q[2]},${q[3]} ${q[6]},${q[7]} ${q[4]},${q[5]}`)
@@ -656,6 +675,7 @@ function PageView(p: { sized: Sized; cw: number; n: number; index: number; curre
       style={{ "aspect-ratio": `${p.cw} / ${p.sized.height}`, "--aspect": p.cw / p.sized.height }} aria-label={`Page ${p.n}`}>
       <canvas ref={bgCanvas} class="page-layer" aria-hidden="true" />
       <canvas ref={inkCanvas} class="page-layer" aria-hidden="true" />
+      <div ref={textBox} class="page-layer" />
       <Show when={p.hits && p.sized.docSize}>
         {size => (
           <svg class="page-layer page-hits" viewBox={`0 0 ${size()[0]} ${size()[1]}`} preserveAspectRatio="none" aria-hidden="true">

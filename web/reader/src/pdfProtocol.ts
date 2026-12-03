@@ -2,6 +2,7 @@
 import type { EpubLayout, NotebookEntry } from "@notable/schema"
 import type { PageBackground } from "./geometry.ts"
 import type { OutlineEntry, SearchHit } from "./bookText.ts"
+import type { PageText } from "./pageText.ts"
 
 /** A source document as MuPDF opens it. EPUBs exist only for one layout, so it is part of the key. */
 export type DocKey = { format: "pdf"; blob: string } | { format: "epub"; blob: string; layout: EpubLayout }
@@ -17,6 +18,7 @@ export type WorkerRequest =
   | { id: number; type: "project"; doc: Uint8Array; entry: EntryWire }
   | { id: number; type: "outline"; key: DocKey }
   | { id: number; type: "search"; key: DocKey; query: string }
+  | { id: number; type: "text"; key: DocKey; index: number }
 
 export type WorkerResponse =
   | { id: number; type: "sizes"; sizes: [number, number][] }
@@ -24,6 +26,7 @@ export type WorkerResponse =
   | { id: number; type: "project"; pdf: Uint8Array }
   | { id: number; type: "outline"; outline: OutlineEntry[] }
   | { id: number; type: "search"; hits: SearchHit[] }
+  | { id: number; type: "text"; text: PageText }
   | { id: number; type: "progress"; done: number; total: number }
   | { id: number; type: "error"; message: string }
 
