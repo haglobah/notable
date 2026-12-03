@@ -133,6 +133,12 @@ class BookReading(
     /** The page id at 1-based [number] of the open notebook; null when out of range. */
     suspend fun pageAt(number: Int): String? = orderOf().getOrNull(number - 1)
 
+    /** The notebook page showing page [docPage] of the document at [source]; null when none does. */
+    suspend fun pageShowing(source: String, docPage: Int): String? {
+        val nb = notebook() ?: return null
+        return BookPages.notebookPages(nb.pageIds, pagesOf(nb).associateBy { it.id }, source)[docPage]
+    }
+
     /** The book file of [nb], or null when it isn't made from one. Reads Room: call off the main thread. */
     suspend fun sourceOf(nb: Notebook): String? = BookPages.sourceOf(nb, pagesOf(nb))
 

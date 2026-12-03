@@ -22,6 +22,13 @@ object BookPages {
         if (isDocument(nb.defaultBackgroundType)) nb.defaultBackground
         else pages.firstOrNull { isDocument(it.backgroundType) }?.background
 
+    /** The document page a notebook page at [index] with a [type] background shows; null for no document. */
+    fun bookPage(type: BackgroundType?, index: Int): Int? = when (type) {
+        is BackgroundType.Pdf -> type.page
+        BackgroundType.AutoPdf -> index.takeIf { it >= 0 }
+        else -> null
+    }
+
     /**
      * Document page → the first page in [order] whose background is that page of [source]. A
      * `pdfN` page shows page N; an `autoPdf` page shows the page at its own index.
@@ -31,11 +38,7 @@ object BookPages {
         order.forEachIndexed { i, id ->
             val p = pages[id] ?: return@forEachIndexed
             if (p.background != source) return@forEachIndexed
-            val docPage = when (val t = BackgroundType.fromKey(p.backgroundType)) {
-                is BackgroundType.Pdf -> t.page
-                BackgroundType.AutoPdf -> i
-                else -> return@forEachIndexed
-            }
+            val docPage = bookPage(BackgroundType.fromKey(p.backgroundType), i) ?: return@forEachIndexed
             out.putIfAbsent(docPage, id)
         }
         return out

@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.compose.ui.geometry.Offset
 import com.ethran.notable.editor.state.FixedView
+import com.ethran.notable.SCREEN_HEIGHT
+import com.ethran.notable.SCREEN_WIDTH
 import com.ethran.notable.data.datastore.GlobalAppSettings
 import com.ethran.notable.editor.canvas.CanvasEventBus
 import com.ethran.notable.editor.state.ClipboardStore
@@ -18,6 +20,8 @@ import com.ethran.notable.editor.utils.refreshScreen
 import com.ethran.notable.editor.utils.selectImagesAndStrokes
 import com.ethran.notable.editor.utils.selectContentInRectangle
 import com.ethran.notable.gestures.GestureActions
+import com.ethran.notable.io.LinkTarget
+import com.ethran.notable.ui.views.openInBrowser
 import io.shipbook.shipbooksdk.ShipBook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +35,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Date
 import java.util.UUID
+import kotlin.math.min
 
 class EditorControlTower(
     private val scope: CoroutineScope,
@@ -352,5 +357,29 @@ class EditorControlTower(
         scope.launch {
             CanvasEventBus.forceUpdate.emit(null)
         }
+    }
+
+    override fun followLinkAt(position: Offset) {
+        if (!viewModel.toolbarState.value.isDrawing) return
+        val shown = page.openPage
+        val docPage = BookPages.bookPage(shown.backgroundType, shown.pageNumber) ?: return
+        val viewport = page.viewport.value
+        val slopPx = LINK_SLOP_DP * page.context.resources.displayMetrics.density
+        scope.launch {
+            val links = viewModel.linkTaps.linksOn(shown.backgroundName, docPage)
+            val link = LinkHits.linkAt(position, links, viewport, min(SCREEN_WIDTH, SCREEN_HEIGHT), slopPx)
+                ?: return@launch
+            if (page.currentPageId != shown.pageId) return@launch
+            logEditorControlTower.i("Following link to ${link.target}")
+            when (val target = link.target) {
+                is LinkTarget.Page -> viewModel.goToBookPage(shown.backgroundName, target.index)
+                is LinkTarget.Web -> openInBrowser(page.context, target.uri) { viewModel.showHint(it, 3000) }
+            }
+        }
+    }
+
+    private companion object {
+        /** How far off a link a finger may land and still follow it. */
+        const val LINK_SLOP_DP = 6f
     }
 }

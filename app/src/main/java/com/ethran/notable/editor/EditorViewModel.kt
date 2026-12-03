@@ -295,6 +295,9 @@ class EditorViewModel @Inject constructor(
     // [prefetchAround].
     private val shownPageId = MutableStateFlow<String?>(null)
 
+    /** The links on book pages, for a finger tap to follow. */
+    val linkTaps = LinkTaps()
+
     init {
         viewModelScope.launch {
             ClipboardStore.content.collect { setHasClipboard(it != null) }
@@ -336,12 +339,30 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             shownPageId.collectLatest { pageId -> pageId?.let { prefetchAround(it) } }
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            shownPageId.collectLatest { pageId -> pageId?.let { prefetchLinks(it) } }
+        }
     }
 
     /** Contents, search and reading state for a notebook made from a book. */
     val bookReading = BookReading(appRepository, viewModelScope) { showHint(it, 3000) }.also {
         // Pages whose search hits change are drawn fresh on their next visit (docs/plans/library-features.md).
         SearchHighlights.onChanged = { ids -> ids.forEach { id -> pageDataManager.forgetCachedBitmap(id) } }
+    }
+
+    private suspend fun prefetchLinks(pageId: String) {
+        val shown = com.ethran.notable.editor.OpenPage.load(appRepository, pageId, pageDataManager.getPageRecord(pageId))
+        val docPage = BookPages.bookPage(shown.backgroundType, shown.pageNumber) ?: return
+        linkTaps.prefetch(shown.backgroundName, docPage)
+    }
+
+    /** Shows the notebook page that shows page [docPage] of the document at [source], as a jump. */
+    fun goToBookPage(source: String, docPage: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = bookReading.pageShowing(source, docPage)
+            if (id == null) showHint("Page ${docPage + 1} of the book is not in this notebook", 3000)
+            else withContext(Dispatchers.Main) { onToolbarAction(ToolbarAction.JumpToPage(id)) }
+        }
     }
 
     override fun onCleared() {

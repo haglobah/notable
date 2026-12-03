@@ -31,4 +31,7 @@ interface GestureActions {
 
     /** Full canvas redraw, used after a two-finger transform gesture settles. */
     fun redrawCanvas()
+
+    /** A lone one-finger tap at [position] (screen coordinates): follows a link of the page's document there. */
+    fun followLinkAt(position: Offset)
 }

@@ -361,7 +361,9 @@ private suspend fun AwaitPointerEventScope.handleOneFingerTap(
     first: PointerTracker,
     ctx: GestureContext,
 ) {
-    val secondDown = awaitNextTapDown(first, ctx) ?: return
+    val secondDown = awaitNextTapDown(first, ctx, onNone = {
+        first.lastPosition()?.let { ctx.actions.followLinkAt(it) }
+    }) ?: return
     withFollowUpGesture(secondDown, ctx) { second ->
         when {
             !isFollowUpTap(first, second.tracker, second.mode, ctx.thresholds) ->
@@ -487,14 +489,18 @@ private fun dispatchEvent(event: GestureEvent, ctx: GestureContext) {
 
 /**
  * Waits [DOUBLE_TAP_TIMEOUT_MS] for the next tap of a sequence after the
- * gesture recorded in [previous]. Returns its down, or null if none came.
+ * gesture recorded in [previous]. Returns its down, or null if none came;
+ * [onNone] runs when nothing at all touched the screen meanwhile.
  */
 private suspend fun AwaitPointerEventScope.awaitNextTapDown(
     previous: PointerTracker,
     ctx: GestureContext,
+    onNone: () -> Unit = {},
 ): PointerInputChange? {
+    var touched = false
     return withTimeoutOrNull(DOUBLE_TAP_TIMEOUT_MS) {
         val nextDown = awaitFirstDown()
+        touched = true
         val deltaTime = nextDown.uptimeMillis - previous.lastInputTimestamp
         log.v("Next tap down detected: ${nextDown.type}, position: ${nextDown.position}, deltaTime: $deltaTime")
         if (deltaTime < DOUBLE_TAP_MIN_MS) {
@@ -506,7 +512,7 @@ private suspend fun AwaitPointerEventScope.awaitNextTapDown(
             return@withTimeoutOrNull null
         }
         nextDown
-    }
+    }.also { if (!touched && !ctx.shouldAbort()) onNone() }
 }
 
 
