@@ -1,7 +1,9 @@
 package com.ethran.notable.logs
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
+import com.ethran.notable.BuildConfig
 import com.ethran.notable.data.datastore.GlobalAppSettings
 import com.ethran.notable.di.ApplicationScope
 import com.ethran.notable.flow.FlowClient
@@ -30,7 +32,8 @@ internal fun lineTime(line: String): String? =
  *
  * A reader thread follows `logcat` (an app sees only its own lines, those of earlier processes
  * too: a crash's last lines go out on the next start) from where the last shipped batch ended,
- * and appends to an outbox file. Every [INTERVAL_MS] the outbox goes out gzipped, with the Flow
+ * and appends to an outbox file. Every [INTERVAL_MS] the outbox goes out gzipped, under a line
+ * naming the tablet, with the Flow
  * session the chat uses; while signed out or offline it waits, capped at [MAX_OUTBOX] (the newest
  * lines kept). Off with Settings → Debug → "Send logs to cirdan" (`shipLogs`).
  */
@@ -115,7 +118,14 @@ class LogShipper @Inject constructor(
             }
         }
         if (!sending.exists() || sending.length() == 0L) return
-        val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { sending.inputStream().copyTo(it) } }.toByteArray()
+        // Each batch says which tablet it is from: more than one ships to the same place.
+        val from = "--- from ${Build.MANUFACTURER} ${Build.MODEL}, Notable build ${BuildConfig.VERSION_CODE}\n"
+        val gz = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { gz ->
+                gz.write(from.toByteArray())
+                sending.inputStream().use { it.copyTo(gz) }
+            }
+        }.toByteArray()
         if (flow.postLogs(gz)) sending.delete()
     }
 

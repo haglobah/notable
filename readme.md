@@ -121,7 +121,7 @@ Default gestures in the editor. Most can be changed in **Settings → Gestures**
 ---
 
 ## System Requirements and Permissions
-The app targets Onyx BOOX devices and requires Android 10 (SDK 29) or higher. Limited support for Android 9 (SDK 28) may be possible if [issue #93](https://github.com/Ethran/notable/issues/93) is resolved. Handwriting functionality is currently not available on non-Onyx devices. Enabling handwriting on other devices may be possible in the future but is not supported at the moment.
+The app targets Onyx BOOX devices and requires Android 10 (SDK 29) or higher. Limited support for Android 9 (SDK 28) may be possible if [issue #93](https://github.com/Ethran/notable/issues/93) is resolved. On other Android tablets with a pen, handwriting works through Android's own stylus input instead of the Onyx SDK, with the ink drawn by the app; see [docs/other-tablets.md](docs/other-tablets.md) for what differs there.
 
 Storage access is required to manage notes, assets, and to observe PDF backgrounds, which need “all files access”. The database is stored at `Documents/notabledb` to simplify backups and reduce the risk of accidental deletion. Exports are written to `Documents/notable`.
 
@@ -143,7 +143,7 @@ The app supports the following formats:
 This is a rough, unordered list of ideas and in-progress work, not a committed schedule — priorities shift depending on what's needed at the time.
 
 - Currently being worked on:
-  - Non-Onyx device support: make Notable usable on other Android devices, without depending on the Onyx SDK.
+  - Non-Onyx device support: writing works ([docs/other-tablets.md](docs/other-tablets.md)); a theme for LCD screens and stroke prediction are open.
 - Sync: stabilize Notable Sync.
 - Better selection tools:
   - Stroke editing (color, size, etc.)
@@ -295,7 +295,8 @@ The shell provides JDK 21 (matching CI), Android SDK platform 37, and build tool
 36.0.0. It sets `JAVA_HOME` and the Android SDK paths, and configures Gradle to use
 Nix's patched `aapt2`. Use the checked-in Gradle wrapper. The flake enables the
 Android SDK license acceptance required by Nixpkgs; it does not include an
-emulator or system images. The inputs are pinned in `flake.lock`.
+emulator or system images (`nix develop .#emulator` does, see
+[docs/other-tablets.md](docs/other-tablets.md)). The inputs are pinned in `flake.lock`.
 
 While the new flake files are still untracked, use `nix develop path:.`.
 

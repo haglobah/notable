@@ -52,13 +52,12 @@ class DrawCanvas(
             // NATIVE ERASER INDICATOR:
             // On Onyx devices the eraser stroke is now rendered natively by the firmware
             // (see einkHelper.setupSurface -> setEraserRawDrawingEnabled), so we no longer
-            // route erase touches into the OpenGL front-buffer renderer. Non-Onyx devices
-            // still use OpenGL as their only renderer. The original condition is kept
-            // (commented) as a reference. See docs/onyx-sdk/onyx-native-eraser-indicator.md.
+            // route erase touches into the OpenGL front-buffer renderer. The original
+            // condition is kept (commented) as a reference.
+            // See docs/onyx-sdk/onyx-native-eraser-indicator.md.
             // if (!DeviceCompat.isOnyxDevice || inputHandler.isErasing) {
-            if (!DeviceCompat.isOnyxDevice) {
-                glRenderer.onTouchListener.onTouch(this, event)
-            }
+            // Where no firmware reads the pen, these events are its input.
+            stylusInput?.onTouchEvent(event)
 
             // Consume completely. This prevents Compose underneath from ever
             // seeing this event IF the stylus was the first thing to touch the screen.
@@ -78,6 +77,13 @@ class DrawCanvas(
         OnyxInputHandler(this, page, viewModel, history, coroutineScope)
     val refreshManager = CanvasRefreshManager(this, page, viewModel, inputHandler.touchHelper)
 
+    /** The ink under the pen where no firmware draws it; null on a Boox, and before [init]. */
+    var liveInk: LiveInk? = null
+        private set
+
+    /** The pen's input where no firmware reads it; null on a Boox, and before [init]. */
+    private var stylusInput: StylusInputHandler? = null
+
 
     private val observers = CanvasObserverRegistry(
         coroutineScope, this, page, viewModel, history, inputHandler, refreshManager
@@ -85,10 +91,24 @@ class DrawCanvas(
 
     fun registerObservers() = observers.registerAll()
 
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        stylusInput = null
+        liveInk?.release()
+        liveInk = null
+    }
+
     fun init() {
         log.i("Initializing Canvas")
-        glRenderer = OpenGLRenderer(this@DrawCanvas)
-        glRenderer.attachSurfaceView(this)
+        if (DeviceCompat.isOnyxDevice) {
+            glRenderer = OpenGLRenderer(this@DrawCanvas)
+            glRenderer.attachSurfaceView(this)
+        } else {
+            liveInk?.release()
+            liveInk = LiveInk(this).also {
+                stylusInput = StylusInputHandler(this, page, viewModel, inputHandler, it)
+            }
+        }
 
 
         val surfaceCallback: SurfaceHolder.Callback = object : SurfaceHolder.Callback {

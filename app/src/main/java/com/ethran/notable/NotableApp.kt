@@ -2,6 +2,7 @@ package com.ethran.notable
 
 import android.app.Application
 import android.util.Log
+import com.ethran.notable.editor.utils.DeviceCompat
 import com.ethran.notable.logs.LogShipper
 import com.onyx.android.sdk.base.utils.ResManager
 import com.onyx.android.sdk.rx.RxManager
@@ -46,6 +47,7 @@ class NotableApp : Application() {
         // first stroke render throws UninitializedPropertyAccessException.
         ResManager.init(this)
         checkHiddenApiBypass()
+        knowScreenSize()
         // WebDAV sync was removed; cancel any of its work still scheduled from before the upgrade.
         LegacyWebDavCleanup.cancelWork(this)
         // Reconnects the Automerge sync account, if one is logged in (off the main thread).
@@ -55,6 +57,21 @@ class NotableApp : Application() {
         // Its logcat to Flow on cirdan, where it can be read without adb (Settings → Debug).
         logShipper.start()
         Log.i("NotableApp", "onCreate FINISH")
+    }
+
+    /**
+     * [SCREEN_WIDTH] and [SCREEN_HEIGHT] start as the Onyx SDK's panel size, which is 0 on a
+     * tablet that is not a Boox, and MainActivity sets them only once it is created. Sync starts
+     * before that and scales every stroke by the canvas width it reads from them
+     * (NotableSyncClient.canvasWidth), so they are known from here on.
+     */
+    private fun knowScreenSize() {
+        if (SCREEN_WIDTH > 0 && SCREEN_HEIGHT > 0) return
+        DeviceCompat.screenSize(this).let { (width, height) ->
+            SCREEN_WIDTH = width
+            SCREEN_HEIGHT = height
+        }
+        Log.i("NotableApp", "screen size from the display: $SCREEN_WIDTH x $SCREEN_HEIGHT")
     }
 
     private fun checkHiddenApiBypass() {

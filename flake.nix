@@ -40,7 +40,27 @@
             includeCmake = false;
           }).androidsdk;
           sdkRoot = "${androidSdk}/libexec/android-sdk";
+          # For trying the app without a tablet (docs/other-tablets.md): the emulator, an
+          # Android 11 image, which boots without KVM too, and adb. Apart from the build's SDK,
+          # so the default shell stays small.
+          emulatorSdk = (pkgs.androidenv.composeAndroidPackages {
+            platformVersions = [ "30" ];
+            buildToolsVersions = [ "36.0.0" ];
+            includeEmulator = true;
+            includeSystemImages = true;
+            systemImageTypes = [ "default" ];
+            abiVersions = [ "x86_64" ];
+            includeNDK = false;
+            includeCmake = false;
+          }).androidsdk;
         in {
+          devShells.emulator = pkgs.mkShell {
+            packages = [ pkgs.jdk21 pkgs.python3 emulatorSdk ];
+            JAVA_HOME = "${pkgs.jdk21}";
+            ANDROID_HOME = "${emulatorSdk}/libexec/android-sdk";
+            ANDROID_SDK_ROOT = "${emulatorSdk}/libexec/android-sdk";
+          };
+
           devShells.default = pkgs.mkShell {
             # Match the JDK used by the Android CI workflows.
             packages = [ pkgs.jdk21 androidSdk ];

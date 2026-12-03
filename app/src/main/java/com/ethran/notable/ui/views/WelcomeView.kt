@@ -57,6 +57,7 @@ import com.ethran.notable.ui.design.NotableSpace
 import com.ethran.notable.ui.design.NotableTheme
 import com.ethran.notable.ui.theme.InkaTheme
 import com.ethran.notable.ui.viewmodels.WelcomeViewModel
+import com.ethran.notable.editor.utils.DeviceCompat
 import com.ethran.notable.utils.hasUsableStorage
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertTriangle
@@ -146,7 +147,9 @@ fun WelcomeContent(
     refreshModeString: String,
     onFilePermissionRequest: () -> Unit,
     onRefreshModeRequest: () -> Unit,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    /** A Boox: the e-ink refresh mode and the launcher's "unfreeze" are steps of the setup. */
+    onOnyx: Boolean = DeviceCompat.isOnyxDevice,
 ) {
     val c = NotableTheme.colors
     Column(
@@ -175,11 +178,12 @@ fun WelcomeContent(
                 isRecommendedRefreshMode = recommendedRefreshMode,
                 refreshModeString = refreshModeString,
                 onFileClick = onFilePermissionRequest,
-                onRefreshClick = onRefreshModeRequest
+                onRefreshClick = onRefreshModeRequest,
+                showRefreshMode = onOnyx,
             )
 
             Spacer(Modifier.height(NotableSpace.xxl))
-            OnyxUnfreezeInstruction()
+            if (onOnyx) OnyxUnfreezeInstruction()
             ShowInstructions()
         }
 
@@ -210,7 +214,8 @@ private fun PermissionsRow(
     isRecommendedRefreshMode: Boolean,
     refreshModeString: String,
     onFileClick: () -> Unit,
-    onRefreshClick: () -> Unit
+    onRefreshClick: () -> Unit,
+    showRefreshMode: Boolean,
 ) {
     // Two setup steps side by side.
     Row(
@@ -231,7 +236,7 @@ private fun PermissionsRow(
             modifier = Modifier.weight(1f)
         )
 
-        PermissionItem(
+        if (showRefreshMode) PermissionItem(
             title = stringResource(R.string.welcome_view_refresh_mode),
             description = stringResource(R.string.welcome_view_refresh_mode_details),
             isGranted = isRecommendedRefreshMode,

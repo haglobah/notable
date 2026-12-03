@@ -28,6 +28,7 @@ import com.ethran.notable.data.datastore.GlobalAppSettings
 import com.ethran.notable.editor.ui.SelectionVisualCues
 import com.ethran.notable.editor.utils.EpdRefreshArbiter
 
+import com.ethran.notable.editor.canvas.PenPresence
 import io.shipbook.shipbooksdk.ShipBook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.isActive
@@ -56,8 +57,9 @@ private class GestureContext(
 
     // Guards against events arriving while the composition is being torn
     // down (CompletionHandlerException in resume onCancellation) or after
-    // the window lost focus.
-    fun shouldAbort(): Boolean = !scope.isActive || !view.hasWindowFocus()
+    // the window lost focus, and against the hand that holds a pen: while
+    // the pen is at the screen, touch is that hand resting.
+    fun shouldAbort(): Boolean = !scope.isActive || !view.hasWindowFocus() || PenPresence.isNear()
 }
 
 /**

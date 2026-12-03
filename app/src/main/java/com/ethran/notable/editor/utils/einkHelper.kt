@@ -1,7 +1,11 @@
 package com.ethran.notable.editor.utils
 
+import android.content.Context
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Build
+import android.util.DisplayMetrics
+import android.view.Display
 import android.view.View
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -154,29 +158,35 @@ fun setupSurface(view: View, touchHelper: TouchHelper?, toolbarHeight: Int, floa
     val viewWidth = view.width
     val viewHeight = view.height
 
-    // Determine the exclusion area based on toolbar position
-    val excludeRect: Rect =
-        if (GlobalAppSettings.current.toolbarPosition == AppSettings.Position.Top) {
-            Rect(0, 0, viewWidth, toolbarHeight)
-        } else {
-            Rect(0, viewHeight - toolbarHeight, viewWidth, viewHeight)
-        }
-
     val limitRect =
         if (GlobalAppSettings.current.toolbarPosition == AppSettings.Position.Top)
             Rect(0, toolbarHeight, viewWidth, viewHeight)
         else
             Rect(0, 0, viewWidth, viewHeight - toolbarHeight)
 
-    // A control floating over the page (window pixels): out of raw drawing too.
+    touchHelper.setLimitRect(mutableListOf(limitRect))
+        .setExcludeRect(penExcludedAreas(view, toolbarHeight, floating))
+        .openRawDrawing()
+    log.i("Setup editable surface completed")
+
+}
+
+/**
+ * Where on [view] the pen does not write, in its coordinates: the toolbar's strip, [toolbarHeight]
+ * high, and a control floating over the page ([floating], window pixels).
+ */
+fun penExcludedAreas(view: View, toolbarHeight: Int, floating: Rect?): List<Rect> {
+    val toolbar =
+        if (GlobalAppSettings.current.toolbarPosition == AppSettings.Position.Top) {
+            Rect(0, 0, view.width, toolbarHeight)
+        } else {
+            Rect(0, view.height - toolbarHeight, view.width, view.height)
+        }
     val floatingRect = floating?.let {
         val at = IntArray(2).also(view::getLocationInWindow)
         Rect(it).apply { offset(-at[0], -at[1]) }
     }
-    touchHelper.setLimitRect(mutableListOf(limitRect)).setExcludeRect(listOfNotNull(excludeRect, floatingRect))
-        .openRawDrawing()
-    log.i("Setup editable surface completed")
-
+    return listOfNotNull(toolbar, floatingRect)
 }
 
 /**
@@ -440,6 +450,21 @@ object DeviceCompat {
         } catch (e: ClassNotFoundException) {
             false
         }
+    }
+
+    /**
+     * The screen's width and height in pixels, as it is turned now, for SCREEN_WIDTH and
+     * SCREEN_HEIGHT: a page is as wide as the shorter of them, so it must not depend on which
+     * bars show. A Boox reports its panel. Elsewhere the app's share of the display leaves out
+     * the navigation bar, at the bottom in either orientation, which would make a page narrower
+     * in landscape than in portrait: there it is the whole display.
+     */
+    fun screenSize(context: Context): Pair<Int, Int> {
+        if (isOnyxDevice) return context.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        val real = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(real)
+        return real.widthPixels to real.heightPixels
     }
 
     fun isColorDevice(): Boolean {

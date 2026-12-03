@@ -11,6 +11,7 @@ import com.ethran.notable.editor.drawing.StrokeRenderer
 import com.ethran.notable.editor.drawing.StrokeStyleRegistry
 import com.ethran.notable.editor.drawing.drawBallPenStroke
 import com.ethran.notable.editor.drawing.drawMarkerStroke
+import com.ethran.notable.editor.drawing.drawPressureStroke
 import com.onyx.android.sdk.data.note.ShapeCreateArgs
 import com.onyx.android.sdk.data.note.TouchPoint
 import com.onyx.android.sdk.pen.NeoBrushPenWrapper
@@ -95,6 +96,10 @@ object OnyxStrokeRenderer : StrokeRenderer {
         // pixels, but zero per-frame per-point allocation on a page that may hold thousands
         // of strokes.
         canvas.withTranslation(offset.x, offset.y) {
+            if (nativePensMissing && style.onyx.isNative) {
+                drawPressureStroke(canvas, paint, stroke.size, stroke.points)
+                return@withTranslation
+            }
             // Trying to find what throws error when drawing quickly
             try {
                 // In-memory stroke pressure is normalized to [0,1] with maxPressure == 1
@@ -154,7 +159,21 @@ object OnyxStrokeRenderer : StrokeRenderer {
                 }
             } catch (e: Exception) {
                 strokeDrawingLogger.e("Drawing strokes failed: ${e.message}")
+            } catch (e: LinkageError) {
+                // The pen library (libneopen_jni) is built for ARM and has only been tried on a
+                // Boox. Where it does not load, a page holding such a stroke must still open.
+                nativePensMissing = true
+                strokeDrawingLogger.e("The Onyx pen library does not load on this device; pressure pens are drawn without it", e)
+                drawPressureStroke(canvas, paint, stroke.size, stroke.points)
             }
         }
     }
+
+    /** The Onyx pen library failed to load once: its pens are drawn by [drawPressureStroke] from then on. */
+    @Volatile
+    private var nativePensMissing = false
+
+    /** Drawn by the Onyx pen library; the others are this app's own canvas code. */
+    private val OnyxStrokeStyle.isNative: Boolean
+        get() = this != OnyxStrokeStyle.BallPen && this != OnyxStrokeStyle.Marker
 }

@@ -17,7 +17,7 @@ com.ethran.notable/
     - PagePreviewStore.kt — Writes the previews and thumbnails of the pages the editor leaves.
 
 - editor/ — The core note-taking engine
-    - canvas/ — Hardware-specific drawing and refresh logic (DrawCanvas, OnyxInputHandler, RefreshManager).
+    - canvas/ — Hardware-specific drawing and refresh logic (DrawCanvas, OnyxInputHandler, RefreshManager), and the pen of a tablet that is not a Boox (StylusInputHandler, LiveInk, PenPresence, PenDiagnostics; see other-tablets.md).
     - drawing/ — Low-level rendering logic (OpenGLRenderer, Stroke/Line rendering, Page drawing).
     - state/ — Editor-specific state management:
         - History.kt — Undo/Redo logic.

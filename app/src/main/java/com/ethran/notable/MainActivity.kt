@@ -43,6 +43,8 @@ import com.ethran.notable.data.datastore.GlobalAppSettings
 import com.ethran.notable.data.db.KvProxy
 import com.ethran.notable.data.db.StrokeMigrationHelper
 import com.ethran.notable.editor.canvas.CanvasEventBus
+import com.ethran.notable.editor.canvas.PenDiagnostics
+import com.ethran.notable.editor.canvas.PenPresence
 import com.ethran.notable.editor.utils.DeviceCompat
 import com.ethran.notable.image.ImageService
 import com.ethran.notable.io.ExportEngine
@@ -140,8 +142,10 @@ class MainActivity : ComponentActivity() {
 
         Log.i(TAG, "Notable started")
 
-        SCREEN_WIDTH = applicationContext.resources.displayMetrics.widthPixels
-        SCREEN_HEIGHT = applicationContext.resources.displayMetrics.heightPixels
+        DeviceCompat.screenSize(applicationContext).let { (width, height) ->
+            SCREEN_WIDTH = width
+            SCREEN_HEIGHT = height
+        }
 
         trackSystemGestureBlocking()
         announceUpdates()
@@ -375,11 +379,16 @@ class MainActivity : ComponentActivity() {
     // Writing, a resting hand, or a hovering pen keep the screen where it is.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         steadyRotation.onInput()
+        if (!DeviceCompat.isOnyxDevice) PenPresence.onMotionEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         steadyRotation.onInput()
+        if (!DeviceCompat.isOnyxDevice) {
+            PenPresence.onMotionEvent(ev)
+            PenDiagnostics.onHover(ev)
+        }
         return super.dispatchGenericMotionEvent(ev)
     }
 
@@ -402,8 +411,10 @@ class MainActivity : ComponentActivity() {
         } else if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
             Log.i(TAG, "Switched to Portrait")
         }
-        SCREEN_WIDTH = applicationContext.resources.displayMetrics.widthPixels
-        SCREEN_HEIGHT = applicationContext.resources.displayMetrics.heightPixels
+        DeviceCompat.screenSize(applicationContext).let { (width, height) ->
+            SCREEN_WIDTH = width
+            SCREEN_HEIGHT = height
+        }
     }
 
     private fun enableFullScreen() {

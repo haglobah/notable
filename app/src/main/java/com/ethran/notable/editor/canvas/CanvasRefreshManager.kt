@@ -40,6 +40,15 @@ class CanvasRefreshManager(
         synchronized(firmwareInk) { firmwareInk.union(area) }
     }
 
+    /**
+     * A stroke was drawn into the page bitmap over [area] of the screen. A Boox's firmware shows
+     * it already ([addFirmwareInk]); elsewhere the surface takes it now, under the live ink.
+     * Main thread only.
+     */
+    fun strokeDrawn(area: Rect) {
+        if (touchHelper != null) addFirmwareInk(area) else drawCanvasToViewSync(area)
+    }
+
     fun refreshUi(dirtyRect: Rect?) {
         log.d("refreshUi: scroll: ${page.scroll}, zoom: ${page.zoom}")
 
@@ -54,7 +63,7 @@ class CanvasRefreshManager(
             return
         }
         // reset screen freeze
-        resetScreenFreeze(touchHelper)
+        if (touchHelper != null) resetScreenFreeze(touchHelper)
         log.d("refreshUi: done")
     }
 
@@ -139,7 +148,10 @@ class CanvasRefreshManager(
             log.w("Surface released during erase draw", e)
         } finally {
             try {
-                if (canvas != null) drawCanvas.holder.unlockCanvasAndPost(canvas)
+                if (canvas != null) {
+                    drawCanvas.holder.unlockCanvasAndPost(canvas)
+                    drawCanvas.liveInk?.pagePosted()
+                }
                 // Let the EPD apply the pushed region (kreader's afterUnlockCanvas equivalent).
                 EpdController.resetViewUpdateMode(drawCanvas)
             } catch (e: IllegalStateException) {
@@ -194,6 +206,7 @@ class CanvasRefreshManager(
                 if (canvas != null) {
                     log.d("drawCanvasToView: page=${page.currentPageId} bitmap=${page.windowedBitmap.hashCode()}")
                     drawCanvas.holder.unlockCanvasAndPost(canvas)
+                    drawCanvas.liveInk?.pagePosted()
                 }
                 log.v("Canvas refreshed")
             } catch (e: IllegalStateException) {

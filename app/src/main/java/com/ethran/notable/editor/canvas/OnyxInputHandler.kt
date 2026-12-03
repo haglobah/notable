@@ -101,8 +101,10 @@ class OnyxInputHandler(
             SteadyRotationController.penActivity()
         }
 
-        override fun onRawDrawingTouchPointListReceived(plist: TouchPointList) =
-            onRawDrawingList(plist)
+        override fun onRawDrawingTouchPointListReceived(plist: TouchPointList) {
+            if (touchHelper == null) return
+            commitPenGesture(plist)
+        }
 
 
         // Handle button/eraser tip of the pen:
@@ -127,7 +129,7 @@ class OnyxInputHandler(
         }
 
         override fun onRawErasingTouchPointListReceived(plist: TouchPointList?) =
-            onRawErasingList(plist, takeGesturePageId())
+            commitEraseGesture(plist, takeGesturePageId())
 
         override fun onRawErasingTouchPointMoveReceived(p0: TouchPoint?) {
         }
@@ -277,15 +279,24 @@ class OnyxInputHandler(
             if (toolbarState.isDrawing) enableRawDrawing()
         }
     }
-    private fun onRawDrawingList(plist: TouchPointList) {
-        if (touchHelper == null) return
+    /** A pen gesture begins on the page shown now, see [penDownPageId]. */
+    internal fun penDown() {
+        penDownPageId = page.currentPageId
+    }
+
+    /**
+     * What a finished pen gesture does in the toolbar's mode: a stroke, a line, an erase, a
+     * selection. [plist] is the gesture in the canvas's screen coordinates, from the firmware's
+     * raw input on a Boox and from [StylusInputHandler] elsewhere.
+     */
+    internal fun commitPenGesture(plist: TouchPointList) {
         val currentLastStrokeEndTime = lastStrokeEndTime
         lastStrokeEndTime = System.currentTimeMillis()
         val startTime = System.currentTimeMillis()
         val pageId = takeGesturePageId()
 
         when (toolbarState.mode) {
-            Mode.Erase -> onRawErasingList(plist, pageId)
+            Mode.Erase -> commitEraseGesture(plist, pageId)
             Mode.Select -> {
                 // On the main thread, as drawing is: selecting draws into the page's screen bitmap.
                 coroutineScope.launch(Dispatchers.Main.immediate) {
@@ -392,7 +403,7 @@ class OnyxInputHandler(
                                 scaledPoints
                             )
                             val width = (toolbarState.activePenSetting.strokeSize * viewport.zoom).toInt()
-                            drawCanvas.refreshManager.addFirmwareInk(
+                            drawCanvas.refreshManager.strokeDrawn(
                                 trackArea(plist).apply { inset(-width, -width) }
                             )
                         } else {
@@ -439,7 +450,8 @@ class OnyxInputHandler(
         )
     }
 
-    private fun onRawErasingList(plist: TouchPointList?, pageId: String) {
+    /** An erasing gesture (the eraser tool, the pen's button or its eraser end), as [commitPenGesture]. */
+    internal fun commitEraseGesture(plist: TouchPointList?, pageId: String = takeGesturePageId()) {
         isErasing = false
 
         if (plist == null) return
