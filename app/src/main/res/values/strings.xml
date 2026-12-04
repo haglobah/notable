@@ -447,6 +447,7 @@
     <string name="flow_signing_in">Signing in…</string>
     <string name="flow_sign_out">Sign out of Flow</string>
     <string name="flow_signed_in_as">Signed in as %1$s at %2$s</string>
+    <string name="flow_session_over">Flow ended the session of %1$s. Sign in again: until then, logs and captures wait here.</string>
     <string name="flow_signed_out_title">Not signed in to Flow</string>
     <string name="flow_signed_out_message">Sign in with your humane tools account under Settings → Sync.</string>
     <string name="flow_open_settings">Open settings</string>

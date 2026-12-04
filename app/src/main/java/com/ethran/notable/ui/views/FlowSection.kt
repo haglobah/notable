@@ -38,9 +38,10 @@ import kotlinx.coroutines.launch
 fun FlowSection(viewModel: FlowViewModel = hiltViewModel()) {
     val client = viewModel.client
     val account by client.account.collectAsState()
+    val over by client.sessionOver.collectAsState()
     val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf("https://flow.humane.tools") }
-    var email by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf(account?.url ?: "https://flow.humane.tools") }
+    var email by remember { mutableStateOf(account?.email ?: "") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -48,7 +49,8 @@ fun FlowSection(viewModel: FlowViewModel = hiltViewModel()) {
     NSection(title = stringResource(R.string.flow_title), description = stringResource(R.string.flow_settings_intro)) {
         Column(verticalArrangement = Arrangement.spacedBy(NotableSpace.md)) {
             val a = account
-            if (a != null) {
+            if (a != null && over) NNotice(stringResource(R.string.flow_session_over, a.email))
+            if (a != null && !over) {
                 Text(stringResource(R.string.flow_signed_in_as, a.email, a.url), style = NotableTheme.type.body, color = NotableTheme.colors.ink)
                 NButton(stringResource(R.string.flow_sign_out), { client.signOut() }, icon = FeatherIcons.LogOut)
             } else Column(

@@ -103,6 +103,13 @@ class FlowClient @Inject constructor(
     private val _link = MutableStateFlow<FlowLink>(FlowLink.Off)
     val link: StateFlow<FlowLink> = _link.asStateFlow()
 
+    /**
+     * Flow refused the saved session: humane tools ends a session 7 days after it was last renewed.
+     * Logs and captures wait until the account signs in again (Settings → Sync shows the form).
+     */
+    private val _sessionOver = MutableStateFlow(false)
+    val sessionOver: StateFlow<Boolean> = _sessionOver.asStateFlow()
+
     private val _voice = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val voice: StateFlow<VoiceState> = _voice.asStateFlow()
 
@@ -121,6 +128,8 @@ class FlowClient @Inject constructor(
     val selected: StateFlow<String?> = _selected.asStateFlow()
 
     private var cookies: Map<String, String> = store.cookies()
+    /** When this process last had the session renewed; see [keepSignedIn]. */
+    @Volatile private var renewedAt = 0L
     private var streamJob: Job? = null
     @Volatile private var streamCall: Call? = null
     private var saveJob: Job? = null
@@ -129,6 +138,13 @@ class FlowClient @Inject constructor(
     private var holding = false
 
     init {
+        // Logs and captures use the session too, with no Flow screen open to renew it.
+        scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                keepSignedIn()
+                delay(KEEP_CHECK_MS)
+            }
+        }
         // While the dot listens, the stream catches up, so its list of open conversations is current.
         scope.launch(Dispatchers.Main.immediate) {
             _voice.map { it == VoiceState.Recording || it == VoiceState.Transcribing || it == VoiceState.Sending }
@@ -146,12 +162,44 @@ class FlowClient @Inject constructor(
 
     private fun api(): FlowApi? = _account.value?.let { FlowApi(http, it.url.toHttpUrl()) }
 
+    private fun renew(api: FlowApi) {
+        try {
+            val renewed = api.renew(cookies)
+            if (renewed != cookies) store.saveCookies(renewed)
+            cookies = renewed
+            renewedAt = System.currentTimeMillis()
+        } catch (e: FlowSignedOut) {
+            sessionEnded()
+            throw e
+        }
+    }
+
+    private fun sessionEnded() {
+        if (!_sessionOver.value) log.w("Flow refused the session: sign in again in Settings → Sync")
+        _sessionOver.value = true
+    }
+
+    /**
+     * Has the session renewed every [RENEW_EVERY_MS] while the app runs, so it doesn't run out
+     * while only logs and captures use it. Offline: next time.
+     */
+    private fun keepSignedIn() {
+        val api = api() ?: return
+        if (_sessionOver.value || System.currentTimeMillis() - renewedAt < RENEW_EVERY_MS) return
+        try {
+            renew(api)
+        } catch (_: IOException) {
+        }
+    }
+
     suspend fun signIn(url: String, email: String, password: String) = withContext(Dispatchers.IO) {
         val base = url.trim().trimEnd('/').toHttpUrl()
         val got = FlowApi(http, base).signIn(email.trim(), password)
         val account = FlowAccount(base.toString().trimEnd('/'), email.trim())
         store.saveAccount(account, got)
         cookies = got
+        renewedAt = System.currentTimeMillis()
+        _sessionOver.value = false
         // Another Flow's seq means nothing here, and its conversations aren't there.
         if (_chat.value.server != account.url) {
             _chat.value = FlowChat(server = account.url)
@@ -166,6 +214,7 @@ class FlowClient @Inject constructor(
         stopStream()
         store.clearAccount()
         cookies = emptyMap()
+        _sessionOver.value = false
         _account.value = null
         _link.value = FlowLink.Off
     }
@@ -324,7 +373,7 @@ class FlowClient @Inject constructor(
                 val (text, note) = try {
                     api.capture(cookies, png)
                 } catch (e: FlowSignedOut) {
-                    cookies = api.renew(cookies).also { store.saveCookies(it) }
+                    renew(api)
                     api.capture(cookies, png)
                 }
                 val thought = if (text.length > 140) text.take(139) + "…" else text
@@ -345,7 +394,10 @@ class FlowClient @Inject constructor(
     private fun failed(e: IOException) {
         log.w("Flow: ${e.message}")
         _voice.value = VoiceState.Failed(e.message ?: e.javaClass.simpleName)
-        if (e is FlowSignedOut) _link.value = FlowLink.Down(e.message ?: "Signed out")
+        if (e is FlowSignedOut) {
+            if (_account.value != null) sessionEnded()
+            _link.value = FlowLink.Down(e.message ?: "Signed out")
+        }
     }
 
     fun dismissVoiceError() {
@@ -354,14 +406,19 @@ class FlowClient @Inject constructor(
 
     /**
      * Ships a batch of logs (logs/LogShipper.kt) with this account's session; a session the core
-     * refuses is renewed once. False when signed out: the batch waits.
+     * refuses is renewed once. False when signed out or the session is over: the batch waits.
      */
     suspend fun postLogs(gzipped: ByteArray): Boolean = withContext(Dispatchers.IO) {
         val api = api() ?: return@withContext false
+        if (_sessionOver.value) return@withContext false
         try {
             api.postLogs(cookies, gzipped)
         } catch (e: FlowSignedOut) {
-            cookies = api.renew(cookies).also { store.saveCookies(it) }
+            try {
+                renew(api)
+            } catch (_: FlowSignedOut) {
+                return@withContext false
+            }
             api.postLogs(cookies, gzipped)
         }
         true
@@ -383,7 +440,7 @@ class FlowClient @Inject constructor(
             while (isActive) {
                 _link.value = FlowLink.Connecting
                 try {
-                    cookies = api.renew(cookies).also { if (it != cookies) store.saveCookies(it) }
+                    renew(api)
                     if (_chat.value.seq == null) {
                         val head = api.headSeq(cookies)
                         chatLock.withLock { _chat.update { if (it.seq == null) it.copy(seq = head) else it } }
@@ -469,3 +526,7 @@ private class FlowStore(private val dir: File, private val cipher: SecretCipher)
         if (!tmp.renameTo(file)) throw IOException("could not write ${file.path}")
     }
 }
+
+/** How often [FlowClient] has the session renewed: humane tools renews it at most once a day anyway. */
+private const val RENEW_EVERY_MS = 6 * 3600_000L
+private const val KEEP_CHECK_MS = 30 * 60_000L
