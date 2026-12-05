@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -37,6 +36,7 @@ import com.ethran.notable.ui.design.NField
 import com.ethran.notable.ui.design.NNotice
 import com.ethran.notable.ui.design.NSection
 import com.ethran.notable.ui.design.NSettingRow
+import com.ethran.notable.ui.design.NPasswordField
 import com.ethran.notable.ui.design.NTextField
 import com.ethran.notable.ui.design.NotableSpace
 import com.ethran.notable.ui.design.NotableTheme
@@ -104,11 +104,7 @@ fun NotableSyncSection(viewModel: NotableSyncViewModel = hiltViewModel()) {
                             NTextField(username, { username = it }, Modifier.fillMaxWidth())
                         }
                         NField(stringResource(R.string.nsync_password)) {
-                            NTextField(
-                                password, { password = it }, Modifier.fillMaxWidth(),
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            )
+                            NPasswordField(password, { password = it }, Modifier.fillMaxWidth())
                         }
                         NButton(
                             stringResource(if (busy) R.string.nsync_logging_in else R.string.nsync_log_in),

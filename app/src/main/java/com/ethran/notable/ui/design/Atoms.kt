@@ -55,6 +55,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import compose.icons.FeatherIcons
+import com.ethran.notable.R
+import compose.icons.feathericons.EyeOff
+import compose.icons.feathericons.Eye
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import compose.icons.feathericons.Check
 import kotlin.math.roundToInt
 
@@ -412,6 +420,24 @@ fun NTextField(
                 }
                 if (trailing != null) trailing()
             }
+        },
+    )
+}
+
+/** A password field with an eye that shows what was typed, to check it before signing in. */
+@Composable
+fun NPasswordField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    NTextField(
+        value, onValueChange, modifier,
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailing = {
+            NIconButton(
+                if (shown) FeatherIcons.EyeOff else FeatherIcons.Eye,
+                stringResource(if (shown) R.string.password_hide else R.string.password_show),
+                { shown = !shown },
+            )
         },
     )
 }
