@@ -102,6 +102,8 @@ data class AppSettings(
     val destructiveMigrations: Boolean = false,
     /** This app's logcat goes to Flow on cirdan (logs/LogShipper.kt). */
     val shipLogs: Boolean = true,
+    /** What is read and written here goes to Time through Flow (activity/ActivityShipper.kt). */
+    val shipActivity: Boolean = true,
 
     ) {
     enum class GestureAction {

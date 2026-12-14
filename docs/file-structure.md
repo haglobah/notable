@@ -59,6 +59,8 @@ com.ethran.notable/
     - EditorImage.kt — What the editor uses: menu commands and the open page.
     - The JS prelude both clients load is `web/schema/runtime/prelude.js` (packaged as an asset).
 
+- activity/ — What is read and written, per notebook and minute, sent to Time through Flow (ActivityCoalescer, ActivityShipper).
+
 - di/ — Dependency injection (Hilt modules).
 
 - sync/automerge/ — Automerge sync (ADR-001); CodeDocs.kt holds the code doc's writer and state (ADR-002).

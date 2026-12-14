@@ -22,8 +22,8 @@ import java.util.concurrent.TimeUnit
 /** Flow answered that the humane tools session is missing or over: sign in again. */
 class FlowSignedOut(message: String = "Signed out of Flow") : IOException(message)
 
-/** Flow answered with an error worth showing as is ("Voice input needs an ElevenLabs API key"). */
-class FlowError(message: String) : IOException(message)
+/** Flow answered with an error worth showing as is ("Voice input needs an ElevenLabs API key"); [code]: its HTTP status. */
+class FlowError(message: String, val code: Int? = null) : IOException(message)
 
 /**
  * Flow's HTTP API as the browser uses it (hotlustre: core/ht.ts for sign-in, a version's
@@ -80,6 +80,13 @@ class FlowApi(http: OkHttpClient, val baseUrl: HttpUrl) {
         val req = Request.Builder().url(url("api/notable/logs")).cookies(cookies)
             .header("Content-Encoding", "gzip")
             .post(gzipped.toRequestBody(OCTETS)).build()
+        http.newCall(req).execute().use { it.failOn() }
+    }
+
+    /** Posts `{"events": [...]}` to Time's omni log through Flow (activity/ActivityShipper.kt). */
+    fun postActivity(cookies: Map<String, String>, json: String) {
+        val req = Request.Builder().url(url("api/time/events")).cookies(cookies)
+            .post(json.toRequestBody(JSON)).build()
         http.newCall(req).execute().use { it.failOn() }
     }
 
@@ -182,7 +189,7 @@ class FlowApi(http: OkHttpClient, val baseUrl: HttpUrl) {
         if (code == 401) throw FlowSignedOut()
         val text = runCatching { body.string() }.getOrDefault("")
         val message = runCatching { (Json.parseToJsonElement(text).jsonObject["error"] as? JsonPrimitive)?.content }.getOrNull()
-        throw FlowError(message ?: "Flow: HTTP $code ${text.take(200)}")
+        throw FlowError(message ?: "Flow: HTTP $code ${text.take(200)}", code)
     }
 
     companion object {

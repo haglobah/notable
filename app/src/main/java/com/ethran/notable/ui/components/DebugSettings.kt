@@ -80,6 +80,14 @@ fun DebugSettings(
             }
         )
         NToggleRow(
+            title = "Send activity to Time",
+            description = "What is read and written, per notebook and minute, through Flow",
+            checked = settings.shipActivity,
+            onCheckedChange = { isChecked ->
+                onSettingsChange(settings.copy(shipActivity = isChecked))
+            }
+        )
+        NToggleRow(
             title = "Allow destructive migrations",
             checked = settings.destructiveMigrations,
             onCheckedChange = { isChecked ->

@@ -6,6 +6,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ethran.notable.activity.ActivityHints
+import com.ethran.notable.activity.ActivitySubject
+import com.ethran.notable.activity.ActivityTarget
+import com.ethran.notable.activity.EditorActivity
 import com.ethran.notable.data.AppRepository
 import com.ethran.notable.data.PageDataManager
 import com.ethran.notable.data.PagePreviewStore
@@ -44,6 +48,7 @@ import com.ethran.notable.io.pageLinkTitle
 import com.ethran.notable.utils.AppResult
 import com.ethran.notable.ui.SnackConf
 import com.ethran.notable.ui.SnackDispatcher
+import com.ethran.notable.ui.components.getFolderList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.shipbook.shipbooksdk.Log
@@ -286,6 +291,7 @@ class EditorViewModel @Inject constructor(
     val snackDispatcher: SnackDispatcher,
     private val historyFactory: History.Factory,
     private val editorImage: EditorImage,
+    private val activity: EditorActivity,
 ) : ViewModel() {
     // ---- Toolbar / UI State (single flat flow) ----
     private val _toolbarState = MutableStateFlow(ToolbarUiState())
@@ -342,7 +348,46 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             shownPageId.collectLatest { pageId -> pageId?.let { prefetchLinks(it) } }
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            shownPageId.collect { pageId -> pageId?.let { activityShown(it, System.currentTimeMillis()) } }
+        }
     }
+
+    private var activityTarget: ActivityTarget? = null
+
+    /** Tells Time's activity which notebook the shown page is of, and whether it shows a PDF or EPUB page. */
+    private suspend fun activityShown(pageId: String, at: Long) {
+        try {
+            val page = pageDataManager.getPageRecord(pageId)
+            val document = when (page?.backgroundType?.let(BackgroundType::fromKey)) {
+                BackgroundType.AutoPdf, is BackgroundType.Pdf -> true
+                else -> false
+            }
+            val target = page?.notebookId?.let { id ->
+                activityTarget?.takeIf { it.subject.id == id }
+                    ?: appRepository.bookRepository.getById(id)?.let { nb ->
+                        val book = when (BackgroundType.fromKey(nb.defaultBackgroundType)) {
+                            BackgroundType.AutoPdf, is BackgroundType.Pdf -> true
+                            else -> false
+                        }
+                        val folders = getFolderList(appRepository, nb.parentFolderId).map { it.title }
+                        ActivityTarget(
+                            ActivitySubject(nb.id, nb.title, if (book) "document" else "notebook", DeepLink.Book(nb.id).toUri()),
+                            ActivityHints(tags = folders.ifEmpty { null }, area = if (book) "reader" else "notebook"),
+                        )
+                    }
+            }
+            activityTarget = target
+            activity.pageShown(target, document, at)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.w("Activity for page $pageId: ${e.message}")
+        }
+    }
+
+    /** A stroke was drawn or erased: only its time is noted here. */
+    fun onInked() = activity.inked(System.currentTimeMillis())
 
     /** Contents, search and reading state for a notebook made from a book. */
     val bookReading = BookReading(appRepository, viewModelScope) { showHint(it, 3000) }.also {
@@ -437,6 +482,7 @@ class EditorViewModel @Inject constructor(
         // 3. Cleanup page resources
         page.disposeOldPage()
         if (editorImage.openPage?.id == currentPageId) editorImage.openPage = null
+        activity.closed(System.currentTimeMillis())
         // Stops loading the pages around it. Reset, so a view opened again on the same page
         // prefetches again.
         shownPageId.value = null

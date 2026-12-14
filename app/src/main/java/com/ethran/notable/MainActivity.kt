@@ -34,6 +34,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.ethran.notable.activity.ActivityShipper
 import com.ethran.notable.data.AppRepository
 import com.ethran.notable.data.PageDataManager
 import com.ethran.notable.data.PageSaver
@@ -121,6 +122,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var appUpdates: AppUpdates
+
+    @Inject
+    lateinit var activityShipper: ActivityShipper
 
     /** Links waiting for the UI; only the latest is kept. */
     private val deepLinks = Channel<DeepLink>(Channel.CONFLATED)
@@ -314,8 +318,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        activityShipper.foreground(true)
+    }
+
     override fun onStop() {
         super.onStop()
+        // Reading stops with the screen off too; what was done goes out now.
+        activityShipper.foreground(false)
         // The process may be killed while in the background; don't leave edits waiting.
         if (hasUsableStorage(this)) pageSaver.get().saveSoon()
     }

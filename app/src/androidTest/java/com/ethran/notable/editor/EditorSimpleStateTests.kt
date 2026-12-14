@@ -101,6 +101,7 @@ class EditorSimpleStateTests {
             snackDispatcher = snackDispatcher,
             historyFactory = historyFactory,
             editorImage = com.ethran.notable.image.EditorImage.None,
+            activity = com.ethran.notable.activity.EditorActivity.None,
         )
     }
 }

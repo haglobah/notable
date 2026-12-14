@@ -294,6 +294,7 @@ class OnyxInputHandler(
         lastStrokeEndTime = System.currentTimeMillis()
         val startTime = System.currentTimeMillis()
         val pageId = takeGesturePageId()
+        if (toolbarState.mode == Mode.Draw || toolbarState.mode == Mode.Line) viewModel.onInked()
 
         when (toolbarState.mode) {
             Mode.Erase -> commitEraseGesture(plist, pageId)
@@ -455,6 +456,7 @@ class OnyxInputHandler(
         isErasing = false
 
         if (plist == null) return
+        viewModel.onInked()
         val strokeArea = trackArea(plist)
         if (pageId != page.currentPageId) {
             // Made on a page no longer shown: only the eraser track is cleared.

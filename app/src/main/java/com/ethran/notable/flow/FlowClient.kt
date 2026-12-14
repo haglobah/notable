@@ -424,6 +424,23 @@ class FlowClient @Inject constructor(
         true
     }
 
+    /** Posts a batch of activity events (activity/ActivityShipper.kt), as [postLogs] does a batch of logs. */
+    suspend fun postActivity(json: String): Boolean = withContext(Dispatchers.IO) {
+        val api = api() ?: return@withContext false
+        if (_sessionOver.value) return@withContext false
+        try {
+            api.postActivity(cookies, json)
+        } catch (e: FlowSignedOut) {
+            try {
+                renew(api)
+            } catch (_: FlowSignedOut) {
+                return@withContext false
+            }
+            api.postActivity(cookies, json)
+        }
+        true
+    }
+
     /** Stops the shown conversation's turn. */
     fun stopTurn() {
         val conv = _selected.value ?: return

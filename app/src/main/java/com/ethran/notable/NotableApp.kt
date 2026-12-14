@@ -2,6 +2,7 @@ package com.ethran.notable
 
 import android.app.Application
 import android.util.Log
+import com.ethran.notable.activity.ActivityShipper
 import com.ethran.notable.editor.utils.DeviceCompat
 import com.ethran.notable.logs.LogShipper
 import com.onyx.android.sdk.base.utils.ResManager
@@ -32,6 +33,9 @@ class NotableApp : Application() {
     @Inject
     lateinit var logShipper: LogShipper
 
+    @Inject
+    lateinit var activityShipper: ActivityShipper
+
     override fun onCreate() {
         Log.i("NotableApp", "onCreate START")
         super.onCreate()
@@ -56,6 +60,8 @@ class NotableApp : Application() {
         liveImage.start()
         // Its logcat to Flow on cirdan, where it can be read without adb (Settings → Debug).
         logShipper.start()
+        // What is read and written, to Time through Flow (Settings → Debug).
+        activityShipper.start()
         Log.i("NotableApp", "onCreate FINISH")
     }
 
